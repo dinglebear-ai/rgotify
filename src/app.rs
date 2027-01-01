@@ -245,9 +245,10 @@ impl GotifyService {
         } else if let Some(arr) = result.as_array() {
             arr.clone()
         } else {
-            vec![]
+            bail!("unexpected Gotify message list response")
         };
 
+        let last_id = messages.last().and_then(|m| m["id"].as_i64());
         let total_before_filter = messages.len();
 
         // Apply text query filter
@@ -285,7 +286,8 @@ impl GotifyService {
         };
         let next_since = result["paging"]["since"]
             .as_i64()
-            .or_else(|| result["messages"].as_array()?.last()?["id"].as_i64())
+            .filter(|id| *id > 0)
+            .or(last_id)
             .filter(|_| has_more);
         let next_offset = offset as i64 + messages.len() as i64;
 

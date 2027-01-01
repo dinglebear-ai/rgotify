@@ -113,7 +113,7 @@ impl GotifyClient {
     }
 
     async fn response(&self, req: reqwest::RequestBuilder, allow_empty: bool) -> Result<Value> {
-        let resp = req.send().await.map_err(|e| {
+        let mut resp = req.send().await.map_err(|e| {
             self.counters.inc_upstream_error();
             anyhow::anyhow!("Gotify request failed: {}", e.without_url())
         })?;
@@ -122,7 +122,18 @@ impl GotifyClient {
             self.counters.inc_upstream_error();
             anyhow::bail!("Gotify HTTP {status}");
         }
-        let bytes = resp.bytes().await?;
+        const MAX_UPSTREAM_BYTES: usize = 4 * 1024 * 1024;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = resp.chunk().await.map_err(|e| {
+            self.counters.inc_upstream_error();
+            anyhow::anyhow!("Gotify response read failed: {}", e.without_url())
+        })? {
+            if bytes.len().saturating_add(chunk.len()) > MAX_UPSTREAM_BYTES {
+                self.counters.inc_upstream_error();
+                anyhow::bail!("Gotify response over 4 MiB; choose a smaller page");
+            }
+            bytes.extend_from_slice(&chunk);
+        }
         if allow_empty && bytes.is_empty() {
             return Ok(json!({"status":"ok"}));
         }
@@ -257,7 +268,7 @@ impl GotifyClient {
             url.push_str(&format!("&since={s}"));
         }
 
-        tracing::debug!(url = %url, "calling upstream messages");
+        tracing::debug!("calling upstream messages");
         self.counters.inc_upstream();
 
         let body = self

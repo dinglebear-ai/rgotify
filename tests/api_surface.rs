@@ -25,6 +25,9 @@ async fn fixture() -> (Router, mpsc::Receiver<Capture>) {
  (_, "/user/400")=>return (StatusCode::BAD_REQUEST,"not-json: PRIVATE").into_response(),
  ("GET","/application")=>json!([{"name":"app","id":7,"token":"PRIVATE","description":"keep","defaultPriority":4}]),
  ("GET","/plugin")=>json!([{"id":7,"token":"PRIVATE"}]),
+ ("GET","/application/8/message")=>json!([{"id":76,"message":"legacy"}]),
+ ("GET","/application/9/message")=>json!({"unexpected":true}),
+ ("GET","/user/401")=>return (StatusCode::OK,"x".repeat(4*1024*1024+1)).into_response(),
  ("GET","/message"|"/application/7/message")=>json!({"messages":[{"id":77,"message":"start"}],"paging":{"size":1,"since":77,"next":"/message?since=77"}}),
  ("DELETE",_)|("POST","/plugin/7/enable"|"/plugin/7/disable")=>return StatusCode::OK.into_response(),
  _=>json!({"id":7,"token":"PRIVATE","nested":{"password":"PRIVATE"}})
@@ -236,4 +239,15 @@ async fn rejects_invalid_arguments_and_unconfirmed_changes_before_io() {
         );
     }
     assert!(rx.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn handles_legacy_pages_and_fails_on_invalid_or_oversized_responses() {
+    let (app, _rx) = fixture().await;
+    let result = success(call(&app, "gotify_messages", json!({"app_id":8,"limit":1})).await);
+    assert_eq!(result["next_since"], 76);
+    let invalid = call(&app, "gotify_messages", json!({"app_id":9})).await;
+    assert_eq!(invalid["result"]["isError"], true);
+    let oversized = call(&app, "gotify_user", json!({"user_id":401})).await;
+    assert_eq!(oversized["result"]["isError"], true);
 }
