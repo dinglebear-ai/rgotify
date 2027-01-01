@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/dinglebear-ai/rgotify/compare/v0.2.0...v0.3.0) (2027-01-01)
+
+OAuth deployments (GOTIFY_MCP_AUTH_MODE=oauth) now require a stable
+GOTIFY_MCP_TOKEN_ENCRYPTION_KEY for provider credentials at rest. Existing
+bearer and loopback modes do not require this setting.
+
+Before an approved OAuth upgrade, back up the OAuth state database and current
+configuration. If an encryption key already exists, retain it; otherwise
+generate a 32-byte random secret with openssl rand -hex 32 and store it once
+as GOTIFY_MCP_TOKEN_ENCRYPTION_KEY in the protected service environment.
+Keep that exact value across restarts and out of shell history and logs.
+After restarting during the agreed maintenance window, verify readiness and
+an OAuth sign-in. Reauthenticate if pre-upgrade sessions need renewal.
+Do not add this setting to bearer-only deployments just to upgrade.
+
+### Added
+
+- Native Apple Silicon macOS ARM64 release archives and version-verified installers.
+- Independent native Claude and Codex plugin packs using the installed stdio MCP binary.
+- Current compatible stable Rust dependencies, rmcp 3.17.1, Rust 1.99.1, and matched Kache 2.6.1 CI client/engine.
+
+### Changed
+
 - Add typed Gotify tools with the legacy dispatcher, server info, plugin and
   user discovery, plugin toggles, application image and per-app message
   management, sort keys, and client updates and expiry.
