@@ -169,6 +169,7 @@ impl ServerHandler for GotifyRmcpServer {
     // ── server info ───────────────────────────────────────────────────────────
 
     fn get_info(&self) -> ServerConfig {
+        let instructions = "Use individual gotify_* tools; gotify_help documents inputs and the legacy gotify dispatcher is for compatibility. Discover IDs with gotify_applications, gotify_clients or gotify_messages before changing a specific object; message query and offset apply within the fetched page, and since is the cursor for older messages. gotify_send sends a real notification via the configured application token; management uses the configured client token. Do not supply or disclose credentials as tool arguments. Authenticated HTTP read tools require gotify:read or gotify:write; sending and management changes require gotify:write. Gotify user reads additionally require upstream admin rights. Help requires no extra scope. Stdio is trusted local process access. Only send or modify with user authorization; provide confirm=true after approval for operations requiring confirmation, including deletion, replacing or removing images, and enabling or disabling plugins.";
         ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
@@ -176,10 +177,12 @@ impl ServerHandler for GotifyRmcpServer {
                 .enable_prompts()
                 .build(),
         )
-        .with_server_info(Implementation::new(
-            self.state.config.server_name.clone(),
-            env!("CARGO_PKG_VERSION"),
-        ))
+        .with_server_info(
+            Implementation::new(self.state.config.server_name.clone(), env!("CARGO_PKG_VERSION"))
+                .with_title("Gotify RMCP")
+                .with_description("Send Gotify notifications and inspect or manage messages, applications, clients and plugins."),
+        )
+        .with_instructions(instructions)
     }
 }
 
