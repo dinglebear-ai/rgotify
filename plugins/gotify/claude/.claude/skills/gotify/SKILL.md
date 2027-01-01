@@ -57,7 +57,7 @@ Do not invoke direct HTTP requests to circumvent missing permissions.
 
 ## Connection and credentials
 
-- Local plugins launch `npx -y @dinglebear/rgotify mcp` using stdio and the existing `~/.gotify/.env` (or `/data/.env` inside containers) or inherited environment.
+- Local plugins launch `rgotify mcp` from PATH (build the native binary on macOS; the npm launcher supports Linux/Windows) using stdio and the existing `~/.gotify/.env` (or `/data/.env` inside containers) or inherited environment.
 - `GOTIFY_URL` is the upstream URL. `GOTIFY_CLIENT_TOKEN` is for management, while `GOTIFY_APP_TOKEN` is for sending only. Public health, version and info use no upstream token.
 - HTTP MCP clients connect to `/mcp` on configured port 40020, with bearer or configured OAuth. OAuth requires a stable secret `GOTIFY_MCP_TOKEN_ENCRYPTION_KEY`.
 - Reads require `gotify:read` or `gotify:write`; writes require `gotify:write`.

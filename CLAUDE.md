@@ -202,7 +202,7 @@ CLI subcommands with no MCP counterpart: `serve`, `serve mcp`, `mcp`, `doctor`, 
 
 ## Plugin Setup — Manual, No Hooks
 
-Generate the self-contained Claude and Codex Agent Plugin packs with `python3 scripts/generate-native-plugins.py`. Both use the same stdio npx entry and existing environment or appdata; no client-specific userConfig is required.
+Generate the self-contained Claude and Codex Agent Plugin packs with `python3 scripts/generate-native-plugins.py`. Both use the same stdio PATH binary entry (`rgotify mcp`) and existing environment or appdata; no client-specific userConfig is required.
 
 **This plugin ships no Claude Code hooks.** `plugins/gotify/hooks/hooks.json` (a `SessionStart` hook plus a `ConfigChange`/`user_settings` hook, both running `rgotify setup plugin-hook`) was removed, along with the `plugins/gotify/scripts/plugin-setup.sh` wrapper.
 

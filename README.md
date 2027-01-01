@@ -532,7 +532,7 @@ and configure bearer or OAuth auth before exposing the server beyond loopback.
 
 ### Plugin
 
-The self-contained Agent Plugin 1.0 packages under `plugins/gotify/claude` and `plugins/gotify/codex` each expose the same stdio MCP connection. Existing plugin-only user settings must be migrated to `~/.gotify/.env` or the host environment (including the upstream credentials). Do not copy credentials into plugin files. The legacy combined package at `plugins/gotify` remains compatible with this configuration.
+The self-contained Agent Plugin 1.0 packages under `plugins/gotify/claude` and `plugins/gotify/codex` each expose the same stdio MCP connection through `rgotify mcp` on PATH. Build/install the native binary on macOS before loading the package; the npm launcher only supports Linux and Windows. Existing plugin-only user settings must be migrated to `~/.gotify/.env` or the host environment (including the upstream credentials). Do not copy credentials into plugin files. The legacy combined package at `plugins/gotify` remains compatible with this configuration.
 
 The plugin ships **no Claude Code hooks**, so nothing runs setup for you. Run it
 once by hand after installing or updating the plugin:

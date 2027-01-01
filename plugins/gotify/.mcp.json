@@ -2,10 +2,8 @@
   "mcpServers": {
     "gotify": {
       "type": "stdio",
-      "command": "npx",
+      "command": "rgotify",
       "args": [
-        "-y",
-        "@dinglebear/rgotify",
         "mcp"
       ]
     }

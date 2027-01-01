@@ -29,7 +29,7 @@ for file in "${claude_manifest}" "${codex_manifest}"; do
 done
 
 jq -er '.mcpServers | type == "object" and length > 0' "${mcp_json}" >/dev/null
-jq -er '.mcpServers.gotify.command == "npx" and .mcpServers.gotify.args == ["-y", "@dinglebear/rgotify", "mcp"]' "${mcp_json}" >/dev/null
+jq -er '.mcpServers.gotify.command == "rgotify" and .mcpServers.gotify.args == ["mcp"]' "${mcp_json}" >/dev/null
 
 # The plugin ships no Claude Code hooks: setup is run manually via `rgotify setup`.
 if [[ -e "${plugin_root}/hooks" ]]; then
@@ -60,7 +60,7 @@ for platform in claude codex; do
     jq -e '.name == "gotify" and .license == "AGPL-3.0-only" and (has("hooks")|not) and (has("userConfig")|not) and (has("version")|not)' "$manifest" >/dev/null
   done
   for mcp in "$pack/mcp.json" "$pack/.mcp.json"; do
-    jq -e '.mcpServers.gotify == {"type":"stdio","command":"npx","args":["-y","@dinglebear/rgotify","mcp"]}' "$mcp" >/dev/null
+    jq -e '.mcpServers.gotify == {"type":"stdio","command":"rgotify","args":["mcp"]}' "$mcp" >/dev/null
   done
   cmp "$plugin_root/skills/gotify/SKILL.md" "$pack/skills/gotify/SKILL.md"
   cmp "$plugin_root/skills/gotify/SKILL.md" "$pack/$hidden/skills/gotify/SKILL.md"
