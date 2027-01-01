@@ -30,25 +30,33 @@ if [[ "$health_rc" != 1 ]]; then
   echo "Health probe returned unexpected exit $health_rc with no local server" >&2
   exit 1
 fi
-docker run -d --name "$container" --network none --read-only \
-  --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 \
-  --cap-drop ALL --security-opt no-new-privileges \
-  -e GOTIFY_URL=http://127.0.0.1:9 \
-  -e GOTIFY_CLIENT_TOKEN=container-fixture-token \
-  -e GOTIFY_MCP_TOKEN=container-fixture-mcp-token \
-  "$image" serve mcp >/dev/null
+# Test both default IPv4 and an explicit IPv6-only listener. Never publish
+# ports or connect to a real upstream service during either fixture.
+for host in 0.0.0.0 '[::1]'; do
+  docker run -d --name "$container" --network none --read-only \
+    --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 \
+    --cap-drop ALL --security-opt no-new-privileges \
+    -e GOTIFY_URL=http://127.0.0.1:9 \
+    -e GOTIFY_CLIENT_TOKEN=container-fixture-token \
+    -e GOTIFY_MCP_TOKEN=container-fixture-mcp-token \
+    -e "GOTIFY_MCP_HOST=$host" \
+    "$image" serve mcp >/dev/null
 
-[[ "$(docker inspect "$container" --format '{{.Config.User}}')" == "1000:1000" ]]
-# Liveness uses the loopback endpoint within the isolated container, not the
-# configured upstream service; no outbound network or real credentials.
-for _ in {1..30}; do
-  if docker exec "$container" /usr/local/bin/rgotify-container --container-health 2>/dev/null; then
-    docker stop --time 5 "$container" >/dev/null
-    [[ "$(docker inspect "$container" --format '{{.State.ExitCode}}')" == "0" ]]
-    echo "Verified static release version, UID 1000, local liveness and graceful shutdown: $version"
-    exit 0
+  [[ "$(docker inspect "$container" --format '{{.Config.User}}')" == "1000:1000" ]]
+  healthy=false
+  for _ in {1..30}; do
+    if docker exec "$container" /usr/local/bin/rgotify-container --container-health 2>/dev/null; then
+      healthy=true
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$healthy" != true ]]; then
+    echo "Isolated container never became healthy on $host" >&2
+    exit 1
   fi
-  sleep 1
+  docker stop --time 5 "$container" >/dev/null
+  [[ "$(docker inspect "$container" --format '{{.State.ExitCode}}')" == "0" ]]
+  docker rm "$container" >/dev/null
+  echo "Verified UID 1000, local liveness ($host) and graceful shutdown: $version"
 done
-echo "Isolated container never became healthy" >&2
-exit 1

@@ -5,7 +5,7 @@ use std::env;
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
-use std::net::{Ipv4Addr, SocketAddrV4, TcpStream};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, ExitCode};
@@ -18,9 +18,19 @@ fn health() -> io::Result<()> {
         .ok()
         .filter(|port| *port != 0)
         .ok_or_else(|| io::Error::other("invalid local health port"))?;
-    let addr = SocketAddrV4::new(Ipv4Addr::LOCALHOST, port);
-    let timeout = Duration::from_secs(2);
-    let mut conn = TcpStream::connect_timeout(&addr.into(), timeout)?;
+    // Keep probes inside the container, selecting the listener family where
+    // possible. Fall back to the other loopback family if it cannot connect.
+    let v4 = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let v6 = SocketAddr::from((Ipv6Addr::LOCALHOST, port));
+    let host = env::var("GOTIFY_MCP_HOST").unwrap_or_default();
+    let (primary, secondary) = if host.starts_with('[') || host.parse::<Ipv6Addr>().is_ok() {
+        (v6, v4)
+    } else {
+        (v4, v6)
+    };
+    let timeout = Duration::from_secs(1);
+    let mut conn = TcpStream::connect_timeout(&primary, timeout)
+        .or_else(|_| TcpStream::connect_timeout(&secondary, timeout))?;
     conn.set_read_timeout(Some(timeout))?;
     conn.set_write_timeout(Some(timeout))?;
     conn.write_all(b"GET /health HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
