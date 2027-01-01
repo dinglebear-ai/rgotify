@@ -125,3 +125,11 @@ Restart Claude Code. Ask Claude: "Send a Gotify notification saying the deployme
 - See [../README.md](../README.md) for the full MCP tool and CLI reference.
 - See [../docs/INVENTORY.md](INVENTORY.md) for every action, parameter, and env var.
 - See [../docs/stack/ARCH.md](stack/ARCH.md) for architecture details.
+
+
+## Container deployment
+
+For a published Docker release, use `ghcr.io/dinglebear-ai/rgotify` with an
+explicit version tag or digest. See the Docker / Compose section of the
+[README](../README.md) for the runtime environment, non-root appdata
+permissions, host port and scanned image promotion policy.

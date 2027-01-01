@@ -80,7 +80,7 @@ and the shipped binary uses the short Rust CLI name `rgotify`.
 |---|---|---|---|
 | npm / npx | `npx -y @dinglebear/rgotify --help` | Local MCP clients and quick trials. | Downloads the matching `rgotify` binary from GitHub Releases. |
 | Release installer | `curl -fsSL https://raw.githubusercontent.com/dinglebear-ai/rgotify/main/scripts/install.sh \| bash` | Host installs without Node. | Installs `rgotify` for the current Linux host. |
-| Docker / Compose | `docker compose up -d` | Shared HTTP MCP deployments. | Reads `.env` and exposes container port `40020`. |
+| Docker / Compose | `docker compose -f docker-compose.prod.yml up -d` | Shared HTTP MCP deployments. | Uses the scanned GHCR release image and local environment. |
 | Build from source | `cargo build --release` | Development and audits. | Produces `target/release/rgotify`. |
 | Plugin | `claude plugin install plugins/gotify/claude` | Claude Code local plugin setup from this checkout. | Ships no hooks — run `rgotify setup repair` once by hand afterwards. |
 
@@ -515,15 +515,38 @@ For live send or management tests, add `GOTIFY_CLIENT_TOKEN` and
 
 ### Docker / Compose
 
+The published Linux amd64 image is `ghcr.io/dinglebear-ai/rgotify`. Version
+tags match the Git release; `latest` advances only after the current stable
+release's exact candidate digest passes the container smoke and security
+scan. Use a version tag or digest for repeatable deployment rather than a
+moving tag (set `RGOTIFY_IMAGE` for production Compose). The runtime is scratch with statically linked musl binaries, a CA bundle and locked
+dependency metadata. It has no shell, package manager or glibc, runs as UID/GID
+1000, and contains no upstream credentials.
+
+For a new deployment, configure a private `.env` from the example and create
+the configured external Docker network once if needed. The data directory
+mounted at `/data` must already be writable by UID/GID 1000. The container
+does not change ownership or permissions of host files; prepare the directory
+with the appropriate owner before starting it. Set a strong `GOTIFY_MCP_TOKEN`,
+the upstream URL and client token in the runtime environment. Keep any host
+secret files private (mode 0600), owned by the account that needs to read them. The HTTP server
+listens on container port 40020; production Compose publishes loopback by
+default. Set `GOTIFY_MCP_BIND_ADDRESS` or `GOTIFY_MCP_HOST_PORT` in your
+Compose environment only if needed.
+
 ```bash
-cp .env.example .env
-$EDITOR .env
-docker compose up -d
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
 curl -sf http://127.0.0.1:40020/health
 ```
 
-The container stores app data under `/data`, normally mounted from
-`${HOME}/.gotify`.
+Local development uses `docker compose up -d`, which builds from the checkout.
+The `/health` endpoint confirms local MCP server liveness, not upstream Gotify
+connectivity. The release workflow supports manual recovery of an existing
+published tag using the reviewed packaging on main and the immutable tagged
+Rust source. It will not replace existing version tags with different digests;
+scan failures leave release tags and `latest` untouched.
+
 
 ### Reverse Proxy
 

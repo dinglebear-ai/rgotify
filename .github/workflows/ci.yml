@@ -60,10 +60,31 @@ jobs:
       implementation-ref: 453c5def1705d1abc0c78130488ad986c5c8c9a3
     secrets: inherit
 
+  container:
+    name: Container build and isolated smoke
+    runs-on: ci-pool-system
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Verify release promotion rules (offline fixtures)
+        run: python3 scripts/test-container-release.py
+      - name: Validate production Compose
+        run: docker compose -f docker-compose.prod.yml config --quiet
+      - name: Build container fixture
+        run: docker buildx build --load --platform linux/amd64 -t "rgotify-ci:${{ github.run_id }}-${{ github.run_attempt }}" -f config/Dockerfile .
+      - name: Verify isolated container
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')"
+          bash scripts/smoke-container.sh "rgotify-ci:${{ github.run_id }}-${{ github.run_attempt }}" "$version"
+
   ci:
     name: CI
     if: always()
-    needs: [rust, npm, workflow-policy, repository-policy, fleet-contract]
+    needs: [rust, npm, workflow-policy, repository-policy, fleet-contract, container]
     runs-on: ci-pool-ops
     timeout-minutes: 5
     permissions: {}

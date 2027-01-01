@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Publish scanned Linux amd64 GHCR images from immutable release source.
+- Use statically linked musl binaries, a scratch runtime and unprivileged UID/GID
+  1000, with a local health check and explicit host appdata ownership.
+
 ## [0.3.0](https://github.com/dinglebear-ai/rgotify/compare/v0.2.0...v0.3.0) (2027-01-01)
 
 OAuth deployments (GOTIFY_MCP_AUTH_MODE=oauth) now require a stable
