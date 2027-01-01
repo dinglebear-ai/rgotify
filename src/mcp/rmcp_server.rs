@@ -19,21 +19,13 @@ use serde_json::{Map, Value};
 
 use crate::config::McpConfig;
 
-use super::{AppState, AuthPolicy, prompts, schemas::tool_definitions, tools::execute_tool};
+use super::{
+    AppState, AuthPolicy, prompts,
+    schemas::{Access, resolve, tool_definitions},
+    tools::execute_tool,
+};
 
 const READ_SCOPE: &str = "gotify:read";
-const DENY_SCOPE: &str = "gotify:__deny__";
-
-const READ_ONLY_ACTIONS: &[&str] = &[
-    "health",
-    "version",
-    "me",
-    "messages",
-    "applications",
-    "clients",
-    "status",
-];
-
 #[derive(Clone)]
 pub struct GotifyRmcpServer {
     state: AppState,
@@ -67,27 +59,25 @@ impl ServerHandler for GotifyRmcpServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let tool_name = request.name.to_string();
 
-        let action: String = request
-            .arguments
-            .as_ref()
-            .and_then(|m| m.get("action"))
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_owned();
-
         let auth = require_auth_context(&self.state, &context)?;
-        if let (Some(auth), Some(required_scope)) = (auth, required_scope_for(&action)) {
-            check_scope(auth, required_scope, &action)?;
-        }
-
         let arguments = request
             .arguments
             .map(Value::Object)
             .unwrap_or_else(|| Value::Object(Map::new()));
+        let operation = resolve(&tool_name, &arguments)
+            .map_err(|e| ErrorData::invalid_params(e.to_string(), None))?;
+        let action = operation.name;
+        if let Some(auth) = auth {
+            match operation.access {
+                Access::Read => check_scope(auth, READ_SCOPE, action)?,
+                Access::Write => check_scope(auth, "gotify:write", action)?,
+                Access::Help => {}
+            }
+        }
         let started = Instant::now();
         tracing::info!(tool = %tool_name, action = %action, "MCP tool execution started");
 
-        match execute_tool(&self.state, &tool_name, arguments).await {
+        match execute_tool(&self.state, action, arguments).await {
             Ok(result) => {
                 tracing::info!(
                     tool = %tool_name,
@@ -224,7 +214,7 @@ const SCHEMA_RESOURCE_URI: &str = "gotify://schema/mcp-tool";
 
 fn schema_resource() -> Resource {
     Resource::new(SCHEMA_RESOURCE_URI, "gotify tool schema")
-        .with_description("JSON schema for the gotify MCP tool and its action-based parameters")
+        .with_description("Schemas for Gotify tools and the compatibility dispatcher")
         .with_mime_type("application/json")
 }
 
@@ -309,16 +299,6 @@ fn check_scope(auth: &AuthContext, required_scope: &str, action: &str) -> Result
         format!("forbidden: requires scope: {required_scope}"),
         None,
     ))
-}
-
-fn required_scope_for(action: &str) -> Option<&'static str> {
-    if action == "help" {
-        None
-    } else if READ_ONLY_ACTIONS.contains(&action) {
-        Some(READ_SCOPE)
-    } else {
-        Some(DENY_SCOPE)
-    }
 }
 
 fn is_validation_error(error: &anyhow::Error) -> bool {

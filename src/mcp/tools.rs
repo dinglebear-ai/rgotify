@@ -5,35 +5,67 @@ use super::AppState;
 /// Thin shim — parse args, call service, return Value. No logic here.
 pub(super) async fn execute_tool(
     state: &AppState,
-    name: &str,
+    action: &str,
     args: Value,
 ) -> anyhow::Result<Value> {
     state.service.counters.inc_request();
-    let result = match name {
-        "gotify" => dispatch(state, args).await,
-        _ => Err(anyhow::anyhow!(
-            "unknown tool: {name}\n\
-             Hint: the only registered tool is 'gotify'. Use action=help for documentation."
-        )),
-    };
+    let result = dispatch(state, action, args).await;
     if result.is_err() {
         state.service.counters.inc_error();
     }
     result
 }
 
-async fn dispatch(state: &AppState, args: Value) -> anyhow::Result<Value> {
-    let action = string_arg(&args, "action").ok_or_else(|| {
-        anyhow::anyhow!(
-            "action is required — pass action=<name>\n\
-             Valid actions: health, version, me, messages, applications, clients, \
-             send, create_application, update_application, delete_application, \
-             create_client, delete_client, delete_message, delete_all_messages, \
-             status, help"
-        )
-    })?;
-
-    match action.as_str() {
+async fn dispatch(state: &AppState, action: &str, args: Value) -> anyhow::Result<Value> {
+    let id = |key: &str| {
+        args[key]
+            .as_i64()
+            .ok_or_else(|| anyhow::anyhow!("{key} is required"))
+    };
+    let confirm = bool_arg(&args, "confirm");
+    match action {
+        "info" => state.service.info().await,
+        "plugins" => state.service.plugins().await,
+        "users" => state.service.users().await,
+        "user" => state.service.user(id("user_id")?).await,
+        "update_client" => {
+            state
+                .service
+                .update_client(
+                    id("client_id")?,
+                    args["name"].as_str().unwrap_or_default(),
+                    i64_arg(&args, "expires_after_inactivity_seconds")?,
+                )
+                .await
+        }
+        "delete_application_image" => {
+            state
+                .service
+                .delete_application_image(id("app_id")?, confirm)
+                .await
+        }
+        "upload_application_image" => {
+            state
+                .service
+                .upload_application_image(
+                    id("app_id")?,
+                    args["image_base64"].as_str().unwrap_or_default(),
+                    confirm,
+                )
+                .await
+        }
+        "delete_application_messages" => {
+            state
+                .service
+                .delete_application_messages(id("app_id")?, confirm)
+                .await
+        }
+        "enable_plugin" | "disable_plugin" => {
+            state
+                .service
+                .set_plugin(id("plugin_id")?, action == "enable_plugin", confirm)
+                .await
+        }
         // read
         "health" => state.service.health().await,
         "version" => state.service.version().await,
@@ -104,10 +136,11 @@ async fn dispatch(state: &AppState, args: Value) -> anyhow::Result<Value> {
             })?;
             state
                 .service
-                .create_application(
+                .create_application_sorted(
                     &name,
                     string_arg(&args, "description").as_deref(),
                     i64_arg(&args, "default_priority")?,
+                    args["sort_key"].as_str(),
                 )
                 .await
         }
@@ -120,11 +153,12 @@ async fn dispatch(state: &AppState, args: Value) -> anyhow::Result<Value> {
             })?;
             state
                 .service
-                .update_application(
+                .update_application_sorted(
                     app_id,
                     string_arg(&args, "name").as_deref(),
                     string_arg(&args, "description").as_deref(),
                     i64_arg(&args, "default_priority")?,
+                    args["sort_key"].as_str(),
                 )
                 .await
         }
@@ -145,7 +179,13 @@ async fn dispatch(state: &AppState, args: Value) -> anyhow::Result<Value> {
             let name = string_arg(&args, "name").ok_or_else(|| {
                 anyhow::anyhow!("create_client: name is required — pass name=\"My Client\"")
             })?;
-            state.service.create_client(&name).await
+            state
+                .service
+                .create_client_with_expiry(
+                    &name,
+                    i64_arg(&args, "expires_after_inactivity_seconds")?,
+                )
+                .await
         }
         "delete_client" => {
             let client_id = i64_arg(&args, "client_id")?.ok_or_else(|| {
@@ -173,14 +213,7 @@ async fn dispatch(state: &AppState, args: Value) -> anyhow::Result<Value> {
 
         "help" => Ok(json!({ "help": HELP_TEXT })),
 
-        other => Err(anyhow::anyhow!(
-            "unknown gotify action: \"{other}\"\n\
-             Valid actions: health, version, me, messages, applications, clients, \
-             send, create_application, update_application, delete_application, \
-             create_client, delete_client, delete_message, delete_all_messages, \
-             status, help\n\
-             See: action=help for full documentation."
-        )),
+        _ => anyhow::bail!("unknown gotify action"),
     }
 }
 
@@ -206,7 +239,10 @@ const HELP_TEXT: &str = r#"# gotify MCP Tool
 Interact with a Gotify push notification server.
 Set the required `action` argument to select the operation.
 
+Use gotify_<action> directly without the action argument, or use gotify with action.
+
 ## Read actions
+- info, plugins, users (admin), user (admin; requires user_id)
 - `health`              — Server health check (no auth required)
 - `version`             — Server version (no auth required)
 - `me`                  — Current authenticated user (requires GOTIFY_CLIENT_TOKEN)
@@ -215,13 +251,17 @@ Set the required `action` argument to select the operation.
 - `clients`             — List clients (requires GOTIFY_CLIENT_TOKEN)
 
 ## Write actions
+- update_client (client_id, name); both create_client and update_client take optional expires_after_inactivity_seconds.
 - `send`                — Send a notification (requires message; optional: title, priority, extras)
                           Requires GOTIFY_APP_TOKEN (application token, not client token)
-- `create_application`  — Create an application (requires name; optional: description, default_priority)
-- `update_application`  — Update an application (requires app_id; optional: name, description, default_priority)
+- `create_application`  — Create an application (requires name; optional: description, default_priority, sort_key)
+- `update_application`  — Update an application (requires app_id; optional: name, description, default_priority, sort_key)
 - `create_client`       — Create a client (requires name)
 
 ## Destructive actions (require confirm=true or GOTIFY_ALLOW_DESTRUCTIVE=true)
+- enable_plugin, disable_plugin (plugin_id)
+- delete_application_messages, delete_application_image (app_id)
+- upload_application_image (app_id, image_base64; PNG, JPEG or GIF, up to 45 KiB)
 - `delete_message`      — Delete one message (requires id, confirm=true)
 - `delete_all_messages` — Delete all messages (requires confirm=true)
 - `delete_application`  — Delete an application (requires app_id, confirm=true)

@@ -268,3 +268,27 @@ async fn jwt_with_wrong_audience_returns_401() {
         "JWT with wrong audience must be rejected with 401 (audience confusion)"
     );
 }
+
+#[tokio::test]
+async fn read_scope_refuses_both_write_spellings() {
+    let dir = TempDir::new().unwrap();
+    let (state, auth) = testing::oauth_state_with_auth_state(dir.path()).await;
+    let token = auth
+        .signing_keys
+        .issue_access_token(&make_claims(&auth, "gotify:read", 60))
+        .unwrap();
+    let app = router(state);
+    for params in [
+        serde_json::json!({"name":"gotify","arguments":{"action":"disable_plugin","plugin_id":2,"confirm":true}}),
+        serde_json::json!({"name":"gotify_disable_plugin","arguments":{"plugin_id":2,"confirm":true}}),
+    ] {
+        let (_, v) = post_mcp(app.clone(), "tools/call", Some(params), &token).await;
+        assert!(
+            v["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("gotify:write"),
+            "{v}"
+        );
+    }
+}

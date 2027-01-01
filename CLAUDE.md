@@ -1,6 +1,6 @@
 # CLAUDE.md — rgotify
 
-Rust MCP server bridging agents to a [Gotify](https://gotify.net/) push notification server. One MCP tool (`gotify`) with action dispatch, a CLI at full parity, and a REST HTTP client. No database, no background tasks.
+Rust MCP server bridging agents to a [Gotify](https://gotify.net/) push notification server. Typed `gotify_<action>` tools plus legacy `gotify`, a CLI at full parity, and a REST HTTP client. No database, no background tasks.
 
 ## Repo Facts
 
@@ -22,7 +22,7 @@ The repo, crate, binary, and npm package deliberately have four different names.
 
 ### rmcp version
 
-`Cargo.toml` exactly pins `rmcp = "=3.0.0-beta.2"` through
+`Cargo.toml` exactly pins `rmcp = "=3.1.0"` through
 `[workspace.dependencies]`, matching `Cargo.lock`.
 
 `lab-auth` is pinned by git rev to `dinglebear-ai/labby` (crate `lab-auth`, distinct from that workspace's own `labby-auth`).
@@ -82,6 +82,8 @@ CLI args / MCP JSON args
         ↓
   Gotify server (X-Gotify-Key header)
 ```
+
+The action registry in `src/mcp/schemas.rs` drives names, validation and scopes. See `docs/INVENTORY.md` for Gotify 3 actions and CLI equivalents.
 
 CLI and MCP are intentionally identical thin shims. All logic lives in `GotifyService`.
 
@@ -166,9 +168,9 @@ MCP scopes are `gotify:read` and `gotify:write`. `GOTIFY_MCP` is the `lab-auth` 
 
 ## MCP Tool: `gotify` Actions
 
-**Read:** `health`, `version`, `me`, `messages`, `applications`, `clients`, `status`
-**Write:** `send`, `create_application`, `update_application`, `create_client`
-**Destructive:** `delete_message`, `delete_all_messages`, `delete_application`, `delete_client`
+**Read:** `info`, `plugins`, `user`, `users`, `health`, `version`, `me`, `messages`, `applications`, `clients`, `status`
+**Write:** `update_client`, `send`, `create_application`, `update_application`, `create_client`
+**Destructive:** `delete_application_messages`, `upload_application_image`, `delete_application_image`, `enable_plugin`, `disable_plugin`, `delete_message`, `delete_all_messages`, `delete_application`, `delete_client`
 **Meta:** `help`
 
 Prompts: `send_notification`, `check_status`. Resource: `gotify://schema/mcp-tool`.

@@ -2,7 +2,7 @@
 
 Gotify notifications and app, client, and message management over MCP and CLI.
 
-It exposes one MCP tool, `gotify`, plus the `rgotify` CLI. Agents can send
+It exposes 26 typed MCP tools and the legacy `gotify` dispatcher, plus the `rgotify` CLI. Agents can send
 notifications, inspect server health, list messages, and manage Gotify apps and
 clients through stdio MCP, Streamable HTTP MCP, or direct shell commands.
 
@@ -237,24 +237,38 @@ config files, or the MCP client's secret storage.
 | MCP HTTP | Supported | `rgotify serve`, `POST /mcp` | Streamable HTTP MCP for local or shared server deployments. |
 | CLI | Supported | `rgotify <command>` | Scriptable parity and debugging. |
 | Prompts | Supported | `send_notification`, `check_status` | Reusable agent prompts. |
-| Resource | Supported | `gotify://schema/mcp-tool` | JSON schema for the `gotify` tool. |
+| Resource | Supported | `gotify://schema/mcp-tool` | All tool schemas. |
 | REST API | Not shipped | N/A | Gotify already owns the REST API. |
 | Web UI | Not shipped | N/A | Gotify already owns the web UI. |
 
 ## MCP Tool Reference
 
-One MCP tool is exposed: `gotify`. Pass the required `action` argument to select
-the operation.
+Use `gotify_<action>` directly. For example, call `gotify_messages` with
+`{"app_id":7,"limit":10}`. Legacy callers can use `gotify` with
+`{"action":"messages","app_id":7,"limit":10}`. Do not pass `action` to a
+direct tool. Each operation rejects unknown inputs. Reads require
+`gotify:read` or `gotify:write`; authenticated mutations now honor
+`gotify:write` instead of rejecting every scope. The static bearer token
+has both scopes. Review grants before upgrading. Destructive operations
+retain their confirmation gate.
+
+[API coverage and exclusions](docs/INVENTORY.md) are based on Gotify 3.2.0.
+Token fields are omitted from responses, including newly created clients
+and applications. Use the Gotify UI for credential provisioning.
 
 ### Read Actions
 
 | Action | Description | Required params | Optional params |
 |---|---|---|---|
+| `info` | Public server and login options | — | — |
+| `plugins` | Plugin metadata | — | — |
+| `users` | List users (admin) | — | — |
+| `user` | Get user (admin) | `user_id` | — |
 | `health` | Gotify server health check. | none | none |
 | `version` | Gotify server version. | none | none |
 | `me` | Current authenticated user. | none | none |
-| `messages` | List messages. | none | `app_id`, `limit`, `since` |
-| `applications` | List applications. | none | none |
+| `messages` | List messages. | none | `app_id`, `limit`, `since`, `query`, `offset` |
+| `applications` | List applications. | none | `name` substring |
 | `clients` | List clients. | none | none |
 | `status` | Return runtime status, config snapshot, and counters. | none | none |
 
@@ -262,10 +276,11 @@ the operation.
 
 | Action | Description | Required params | Optional params |
 |---|---|---|---|
+| `update_client` | Rename client and optionally set expiry | `client_id`, `name` | `expires_after_inactivity_seconds` |
 | `send` | Send a push notification. | `message` | `title`, `priority`, `extras` |
-| `create_application` | Create an application. | `name` | `description`, `default_priority` |
-| `update_application` | Update an application. | `app_id` | `name`, `description`, `default_priority` |
-| `create_client` | Create a client. | `name` | none |
+| `create_application` | Create an application. | `name` | `description`, `default_priority`, `sort_key` |
+| `update_application` | Update an application. | `app_id` | `name`, `description`, `default_priority`, `sort_key` |
+| `create_client` | Create a client. | `name` | `expires_after_inactivity_seconds` |
 
 ### Destructive Actions
 
@@ -274,6 +289,10 @@ CLI, or `GOTIFY_ALLOW_DESTRUCTIVE=true` in the process environment.
 
 | Action | Description | Required params |
 |---|---|---|
+| `delete_application_messages` | Clear one application's messages | `app_id`, `confirm` |
+| `delete_application_image` | Remove image | `app_id`, `confirm` |
+| `upload_application_image` | Replace image (PNG, JPEG or GIF up to 45 KiB) | `app_id`, `image_base64`, `confirm` |
+| `enable_plugin` / `disable_plugin` | Change plugin state | `plugin_id`, `confirm` |
 | `delete_message` | Delete one message. | `id`, `confirm` |
 | `delete_all_messages` | Delete all messages. | `confirm` |
 | `delete_application` | Delete an application and its messages. | `app_id`, `confirm` |
@@ -286,7 +305,7 @@ CLI, or `GOTIFY_ALLOW_DESTRUCTIVE=true` in the process environment.
 | Tool action | `help` | Return built-in markdown tool help. |
 | Prompt | `send_notification` | Guide an agent through a notification send. |
 | Prompt | `check_status` | Check health and recent messages. |
-| Resource | `gotify://schema/mcp-tool` | Return the current action-based JSON schema. |
+| Resource | `gotify://schema/mcp-tool` | Return all tool schemas. |
 
 Curated action summaries live here. The current branch source code and
 `docs/INVENTORY.md` are the source of truth for complete parameters until a
@@ -303,16 +322,21 @@ rgotify me [--json]
 rgotify messages [--app-id N] [--limit N] [--since N] [--json]
 rgotify applications [--json]
 rgotify clients [--json]
+rgotify info | plugins | users | user <id> [--json]
 
 rgotify send <message> [--title T] [--priority N] [--json]
 rgotify create app <name> [--description D] [--priority N] [--json]
 rgotify update app <app_id> [--name N] [--description D] [--priority N] [--json]
-rgotify create client <name> [--json]
+rgotify create client <name> [--expires-after seconds] [--json]
+rgotify update client <id> <name> [--expires-after seconds] [--json]
 
 rgotify delete message <id> [--confirm] [--json]
 rgotify delete all [--confirm] [--json]
 rgotify delete app <app_id> [--confirm] [--json]
 rgotify delete client <client_id> [--confirm] [--json]
+rgotify enable|disable plugin <id> --confirm
+rgotify delete app-image|app-messages <id> --confirm
+rgotify upload app-image <id> <image_base64> --confirm
 
 rgotify serve
 rgotify serve mcp

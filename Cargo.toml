@@ -17,7 +17,7 @@ axum = "0.8"
 chrono = "0.4"
 dirs = "6.0.0"
 dotenvy = "0.15.7"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "multipart"] }
 rmcp = { version = "=3.1.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -102,6 +102,7 @@ tracing-subscriber = { workspace = true, features = ["env-filter", "json"] }
 
 # REST HTTP client
 reqwest.workspace = true
+base64 = "0.22"
 
 # Errors
 anyhow.workspace = true
