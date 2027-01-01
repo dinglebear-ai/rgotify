@@ -24,6 +24,7 @@ fn setup_plugin_hook_no_repair_json_contract() {
 
     let output = Command::new(gotify_bin())
         .args(["--json", "setup", "plugin-hook", "--no-repair"])
+        .env("HOME", home.path())
         .env("GOTIFY_MCP_HOME", home.path().join(".gotify-test"))
         .env("PATH", bin_dir.path())
         .output()
@@ -52,6 +53,7 @@ fn setup_plugin_hook_no_repair_json_contract() {
             .any(|value| value == "env_file")
     );
     assert!(!home.path().join(".gotify-test").exists());
+    assert!(!home.path().join(".local").exists());
 }
 
 /// `setup plugin-hook` is a manual command (the plugin ships no hooks). This
@@ -73,6 +75,7 @@ fn plugin_hook_maps_plugin_options_into_env() {
 
     let output = Command::new(gotify_bin())
         .args(["--json", "setup", "plugin-hook", "--no-repair"])
+        .env("HOME", data.path())
         .env_remove("GOTIFY_MCP_PORT")
         .env("PATH", bin_dir.path())
         .env("GOTIFY_MCP_HOME", &appdata)
