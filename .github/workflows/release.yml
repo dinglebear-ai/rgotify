@@ -42,14 +42,21 @@ jobs:
   build:
     name: Build hosted x86_64 release assets
     needs: [meta]
-    uses: dinglebear-ai/workflows/.github/workflows/hosted-rust-platform-release.yml@2aa80cab76e8568627b631b2cc1227d99dd3d73f
+    uses: dinglebear-ai/workflows/.github/workflows/hosted-rust-platform-release.yml@453c5def1705d1abc0c78130488ad986c5c8c9a3
     with:
       toolchain: "1.99.1"
       checkout-ref: ${{ github.event.release.tag_name || inputs.tag_name }}
       targets-json: >-
         [{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu"},
          {"runner":"windows-2025","target":"x86_64-pc-windows-msvc"}]
-      build-command: cargo build --release --locked --target "$TARGET" --bin rgotify
+      build-command: |
+        set -euo pipefail
+        if [[ "$TARGET" == *-pc-windows-msvc ]]; then
+          # cc-rs can inherit RUSTC_WRAPPER for MSVC compilation; use the native
+          # compiler directly rather than invoking it through a Rust cache CLI.
+          unset RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER
+        fi
+        cargo build --release --locked --target "$TARGET" --bin rgotify
       package-command: |
         set -euo pipefail
         mkdir -p dist
