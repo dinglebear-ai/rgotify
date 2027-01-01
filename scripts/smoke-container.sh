@@ -33,7 +33,13 @@ fi
 # Test both default IPv4 and an explicit IPv6-only listener. Never publish
 # ports or connect to a real upstream service during either fixture.
 for host in 0.0.0.0 '[::1]'; do
-  docker run -d --name "$container" --network none --read-only \
+  network_options=(--network none)
+  if [[ "$host" == '[::1]' ]]; then
+    # The none driver may disable IPv6 loopback. Enable only lo inside
+    # this fixture's private network namespace, without any extra interfaces.
+    network_options+=(--sysctl net.ipv6.conf.lo.disable_ipv6=0)
+  fi
+  docker run -d --name "$container" "${network_options[@]}" --read-only \
     --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 \
     --cap-drop ALL --security-opt no-new-privileges \
     -e GOTIFY_URL=http://127.0.0.1:9 \
@@ -43,6 +49,7 @@ for host in 0.0.0.0 '[::1]'; do
     "$image" serve mcp >/dev/null
 
   [[ "$(docker inspect "$container" --format '{{.Config.User}}')" == "1000:1000" ]]
+  [[ "$(docker inspect "$container" --format '{{.HostConfig.NetworkMode}}')" == "none" ]]
   healthy=false
   for _ in {1..30}; do
     if docker exec "$container" /usr/local/bin/rgotify-container --container-health 2>/dev/null; then
