@@ -467,7 +467,7 @@ Gotify API behavior stay outside the MCP and CLI shims.
 | Artifact | File(s) | Must align with |
 |---|---|---|
 | Rust crate/binary | `Cargo.toml`, `Cargo.lock` | Git tag, release assets, CLI docs, install scripts. |
-| npm launcher | `packages/gotify-rmcp/package.json`, `bin/rgotify.js`, `lib/platform.js`, `scripts/install.js` | GitHub Release tag and assets named `rgotify-x86_64.tar.gz` and `rgotify-windows-x86_64.tar.gz`. |
+| npm launcher | `packages/gotify-rmcp/package.json`, `bin/rgotify.js`, `lib/platform.js`, `scripts/install.js` | GitHub Release tag and assets named `rgotify-x86_64.tar.gz`, `rgotify-windows-x86_64.tar.gz`, and `rgotify-macos-arm64.tar.gz`. |
 | GitHub Releases | `.github/workflows/*`, `scripts/install.sh` | Package version, binary name, checksums, supported platforms. |
 | Docker / Compose | `config/Dockerfile`, `docker-compose*.yml` | Exposed port `40020`, healthcheck `/health`, env file contract. |
 | MCP registry | `server.json` | Server identity `tv.nashost/gotify-rmcp`, env vars, transport URL, package version. |
@@ -532,7 +532,7 @@ and configure bearer or OAuth auth before exposing the server beyond loopback.
 
 ### Plugin
 
-The self-contained Agent Plugin 1.0 packages under `plugins/gotify/claude` and `plugins/gotify/codex` each expose the same stdio MCP connection through `rgotify mcp` on PATH. Build/install the native binary on macOS before loading the package; the npm launcher only supports Linux and Windows. Existing plugin-only user settings must be migrated to `~/.gotify/.env` or the host environment (including the upstream credentials). Do not copy credentials into plugin files. The legacy combined package at `plugins/gotify` remains compatible with this configuration.
+The self-contained Agent Plugin 1.0 packages under `plugins/gotify/claude` and `plugins/gotify/codex` each expose the same stdio MCP connection through `rgotify mcp` on PATH. Install a platform-appropriate release binary before loading the package. Linux x64, Windows x64, and Apple Silicon macOS ARM64 are supported in releases after this update. Existing plugin-only user settings must be migrated to `~/.gotify/.env` or the host environment (including the upstream credentials). Do not copy credentials into plugin files. The legacy combined package at `plugins/gotify` remains compatible with this configuration.
 
 The plugin ships **no Claude Code hooks**, so nothing runs setup for you. Run it
 once by hand after installing or updating the plugin:

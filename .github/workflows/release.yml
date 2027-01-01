@@ -77,9 +77,42 @@ jobs:
       artifact-path: dist/*
       artifact-prefix: rgotify
 
+  build-macos:
+    name: Build native Apple Silicon release
+    needs: [meta]
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag_name }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+        with:
+          toolchain: "1.99.1"
+          targets: aarch64-apple-darwin
+      - name: Build and verify Apple Silicon binary
+        run: |
+          test "$(uname -m)" = arm64
+          cargo build --release --locked --target aarch64-apple-darwin --bin rgotify
+          mkdir -p dist package
+          cp target/aarch64-apple-darwin/release/rgotify package/rgotify
+          file package/rgotify | grep -q arm64
+          package/rgotify --version
+          cp package/rgotify dist/rgotify-macos-arm64
+          COPYFILE_DISABLE=1 tar -C package -czf dist/rgotify-macos-arm64.tar.gz rgotify
+          test "$(tar -tzf dist/rgotify-macos-arm64.tar.gz)" = rgotify
+          (cd dist && shasum -a 256 rgotify-macos-arm64 > rgotify-macos-arm64.sha256 && shasum -a 256 rgotify-macos-arm64.tar.gz > rgotify-macos-arm64.tar.gz.sha256)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: rgotify-aarch64-apple-darwin
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
   github-release:
     name: Attach verified release assets
-    needs: [build]
+    needs: [build, build-macos]
     uses: dinglebear-ai/workflows/.github/workflows/github-release.yml@d1a41a7af9c41189e0f1062234364f5814bda99d
     with:
       release-tag: ${{ github.event.release.tag_name || inputs.tag_name }}
