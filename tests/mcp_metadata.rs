@@ -43,6 +43,92 @@ async fn initialize_metadata_matches_registry_and_tool_guidance() {
             "missing instruction marker {marker}"
         );
     }
+
+    // Discover actual MCP descriptors and their schema resource. Safety hints
+    // must be identical on both surfaces and explicitly present for every tool.
+    let discovered = service.list_tools(Default::default()).await.unwrap();
+    let listed = serde_json::to_value(discovered).unwrap();
+    let tools = listed["tools"].as_array().unwrap();
+    let resource = service
+        .read_resource(rmcp::model::ReadResourceRequestParams::new(
+            "gotify://schema/mcp-tool",
+        ))
+        .await
+        .unwrap();
+    let resource = serde_json::to_value(resource).unwrap();
+    let schema: Value =
+        serde_json::from_str(resource["contents"][0]["text"].as_str().unwrap()).unwrap();
+    let schema = schema.as_array().unwrap();
+    let read_only = [
+        "gotify_health",
+        "gotify_version",
+        "gotify_info",
+        "gotify_me",
+        "gotify_messages",
+        "gotify_applications",
+        "gotify_clients",
+        "gotify_plugins",
+        "gotify_users",
+        "gotify_user",
+        "gotify_status",
+        "gotify_help",
+    ];
+    let additive = [
+        "gotify_send",
+        "gotify_create_application",
+        "gotify_create_client",
+    ];
+    let destructive = [
+        "gotify",
+        "gotify_update_application",
+        "gotify_delete_application",
+        "gotify_upload_application_image",
+        "gotify_delete_application_image",
+        "gotify_delete_application_messages",
+        "gotify_update_client",
+        "gotify_delete_client",
+        "gotify_delete_message",
+        "gotify_delete_all_messages",
+        "gotify_enable_plugin",
+        "gotify_disable_plugin",
+    ];
+    let no_arguments = [
+        "gotify_health",
+        "gotify_version",
+        "gotify_info",
+        "gotify_me",
+        "gotify_clients",
+        "gotify_plugins",
+        "gotify_users",
+        "gotify_status",
+        "gotify_help",
+    ];
+    assert_eq!(
+        tools.len(),
+        read_only.len() + additive.len() + destructive.len()
+    );
+    assert_eq!(tools.len(), schema.len());
+    let mut seen = std::collections::HashSet::new();
+    for tool in tools {
+        let name = tool["name"].as_str().unwrap();
+        assert!(seen.insert(name), "duplicate tool {name}");
+        assert!(
+            read_only.contains(&name) || additive.contains(&name) || destructive.contains(&name),
+            "unclassified {name}"
+        );
+        let expected = json!({"readOnlyHint": read_only.contains(&name), "destructiveHint": destructive.contains(&name)});
+        assert_eq!(tool["annotations"], expected, "{name}");
+        let raw = schema.iter().find(|t| t["name"] == name).unwrap();
+        assert_eq!(raw["annotations"], expected, "{name} resource");
+        if no_arguments.contains(&name) {
+            assert_eq!(
+                tool["inputSchema"],
+                json!({"type":"object","properties":{},"required":[],"additionalProperties":false}),
+                "{name}"
+            );
+        }
+    }
+
     service.cancel().await.unwrap();
     server_task.await.unwrap();
 }

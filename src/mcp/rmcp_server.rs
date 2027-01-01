@@ -8,7 +8,7 @@ use rmcp::{
         GetPromptRequestParams, GetPromptResponse, Implementation, ListPromptsResult,
         ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
         ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
-        ServerConfig, Tool,
+        ServerConfig, Tool, ToolAnnotations,
     },
     service::RequestContext,
     transport::streamable_http_server::{
@@ -244,11 +244,14 @@ fn rmcp_tool_from_json(value: Value) -> Result<Tool, ErrorData> {
         .and_then(Value::as_object)
         .cloned()
         .ok_or_else(|| ErrorData::internal_error("tool definition missing inputSchema", None))?;
+    let annotations: ToolAnnotations = serde_json::from_value(value["annotations"].clone())
+        .map_err(|_| ErrorData::internal_error("invalid tool annotations", None))?;
     Ok(Tool::new_with_raw(
         Cow::Owned(name.to_string()),
         description,
         Arc::new(input_schema),
-    ))
+    )
+    .with_annotations(annotations))
 }
 
 fn tool_result_from_json(value: Value) -> Result<CallToolResponse, ErrorData> {
