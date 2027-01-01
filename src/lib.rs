@@ -92,6 +92,7 @@ pub mod testing {
                 "GOTIFY_MCP_AUTH_ADMIN_EMAIL".into(),
                 "admin@example.com".into(),
             ),
+            ("GOTIFY_MCP_TOKEN_ENCRYPTION_KEY".into(), "01".repeat(32)),
             (
                 "GOTIFY_MCP_AUTH_SQLITE_PATH".into(),
                 data_dir.join("auth.db").to_str().unwrap().into(),

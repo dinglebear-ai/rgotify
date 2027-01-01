@@ -14,7 +14,7 @@ Rust MCP server bridging agents to a [Gotify](https://gotify.net/) push notifica
 | npm package | `@dinglebear/rgotify` (`packages/gotify-rmcp/`) |
 | MCP tool | `gotify` |
 | Edition | 2024 |
-| MSRV | 1.97.1 |
+| MSRV | 1.99.1 |
 | Service port | **40020** (RMCP Streamable HTTP) |
 | Config home | `~/.gotify` on hosts, `/data` in containers |
 
@@ -22,10 +22,10 @@ The repo, crate, binary, and npm package deliberately have four different names.
 
 ### rmcp version
 
-`Cargo.toml` exactly pins `rmcp = "=3.1.0"` through
+`Cargo.toml` exactly pins `rmcp = "=3.11.0"` through
 `[workspace.dependencies]`, matching `Cargo.lock`.
 
-`lab-auth` is pinned by git rev to `dinglebear-ai/labby` (crate `lab-auth`, distinct from that workspace's own `labby-auth`).
+`lab-auth` is pinned by git rev to `dinglebear-ai/labby` (crate `labby-auth`, locally aliased to `lab-auth`).
 
 ## Commands
 

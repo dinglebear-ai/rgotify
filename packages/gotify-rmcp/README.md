@@ -379,6 +379,7 @@ hosts or `/data/.env` in containers without overriding already-set variables.
 | `GOTIFY_MCP_TOKEN` | empty | Static bearer token for HTTP MCP when not in loopback dev mode. |
 | `GOTIFY_MCP_NO_AUTH` | `false` | Disable HTTP MCP auth. Use only on loopback or behind a trusted gateway. |
 | `GOTIFY_MCP_AUTH_MODE` | `bearer` | Set to `oauth` for Google OAuth through `lab-auth`. |
+| `GOTIFY_MCP_TOKEN_ENCRYPTION_KEY` | unset | Required for OAuth; generate with `openssl rand -hex 32` and keep stable in secret storage. |
 | `GOTIFY_MCP_PUBLIC_URL` | empty | Public URL for OAuth metadata and protected-resource discovery. |
 | `GOTIFY_MCP_GOOGLE_CLIENT_ID` | empty | Google OAuth client ID. |
 | `GOTIFY_MCP_GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret. |

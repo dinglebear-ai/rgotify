@@ -46,7 +46,11 @@ fn make_claims(
         iat: now as usize,
         jti: "test-jti".to_string(),
         scope: scope.to_string(),
-        azp: String::new(),
+        azp: "oauth-client-fixture".into(),
+        nbf: None,
+        identity_issuer: Some("https://accounts.google.com".into()),
+        identity_credential_id: None,
+        grant_family: None,
     }
 }
 
