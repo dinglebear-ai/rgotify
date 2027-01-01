@@ -1,6 +1,6 @@
 # CLAUDE.md — rgotify
 
-Rust MCP server bridging agents to a [Gotify](https://gotify.net/) push notification server. One MCP tool (`gotify`) with action dispatch, a CLI at full parity, and a REST HTTP client. No database, no background tasks.
+Rust MCP server bridging agents to a [Gotify](https://gotify.net/) push notification server. Typed `gotify_<action>` tools plus legacy `gotify`, a CLI at full parity, and a REST HTTP client. No database, no background tasks.
 
 ## Repo Facts
 
@@ -14,7 +14,7 @@ Rust MCP server bridging agents to a [Gotify](https://gotify.net/) push notifica
 | npm package | `@dinglebear/rgotify` (`packages/gotify-rmcp/`) |
 | MCP tool | `gotify` |
 | Edition | 2024 |
-| MSRV | 1.97.1 |
+| MSRV | 1.99.1 |
 | Service port | **40020** (RMCP Streamable HTTP) |
 | Config home | `~/.gotify` on hosts, `/data` in containers |
 
@@ -22,10 +22,10 @@ The repo, crate, binary, and npm package deliberately have four different names.
 
 ### rmcp version
 
-`Cargo.toml` exactly pins `rmcp = "=3.0.0-beta.2"` through
+`Cargo.toml` exactly pins `rmcp = "=3.17.1"` through
 `[workspace.dependencies]`, matching `Cargo.lock`.
 
-`lab-auth` is pinned by git rev to `dinglebear-ai/labby` (crate `lab-auth`, distinct from that workspace's own `labby-auth`).
+`lab-auth` is pinned by git rev to `dinglebear-ai/labby` (crate `labby-auth`, locally aliased to `lab-auth`).
 
 ## Commands
 
@@ -82,6 +82,8 @@ CLI args / MCP JSON args
         ↓
   Gotify server (X-Gotify-Key header)
 ```
+
+The action registry in `src/mcp/schemas.rs` drives names, validation and scopes. See `docs/INVENTORY.md` for Gotify 3 actions and CLI equivalents.
 
 CLI and MCP are intentionally identical thin shims. All logic lives in `GotifyService`.
 
@@ -166,9 +168,9 @@ MCP scopes are `gotify:read` and `gotify:write`. `GOTIFY_MCP` is the `lab-auth` 
 
 ## MCP Tool: `gotify` Actions
 
-**Read:** `health`, `version`, `me`, `messages`, `applications`, `clients`, `status`
-**Write:** `send`, `create_application`, `update_application`, `create_client`
-**Destructive:** `delete_message`, `delete_all_messages`, `delete_application`, `delete_client`
+**Read:** `info`, `plugins`, `user`, `users`, `health`, `version`, `me`, `messages`, `applications`, `clients`, `status`
+**Write:** `update_client`, `send`, `create_application`, `update_application`, `create_client`
+**Destructive:** `delete_application_messages`, `upload_application_image`, `delete_application_image`, `enable_plugin`, `disable_plugin`, `delete_message`, `delete_all_messages`, `delete_application`, `delete_client`
 **Meta:** `help`
 
 Prompts: `send_notification`, `check_status`. Resource: `gotify://schema/mcp-tool`.
@@ -200,6 +202,8 @@ CLI subcommands with no MCP counterpart: `serve`, `serve mcp`, `mcp`, `doctor`, 
 
 ## Plugin Setup — Manual, No Hooks
 
+Generate the self-contained Claude and Codex Agent Plugin packs with `python3 scripts/generate-native-plugins.py`. Both use the same stdio PATH binary entry (`rgotify mcp`) and existing environment or appdata; no client-specific userConfig is required.
+
 **This plugin ships no Claude Code hooks.** `plugins/gotify/hooks/hooks.json` (a `SessionStart` hook plus a `ConfigChange`/`user_settings` hook, both running `rgotify setup plugin-hook`) was removed, along with the `plugins/gotify/scripts/plugin-setup.sh` wrapper.
 
 What that automation used to do, every session start and on every user-settings change:
@@ -216,7 +220,7 @@ rgotify setup install    # copy the binary into ~/.local/bin
 rgotify setup check      # read-only verification
 ```
 
-`rgotify setup plugin-hook [--no-repair]` also still works if you want the exact former behavior in one shot. Note the server itself receives its config from `.mcp.json`'s `${user_config.*}` block, not from the hook's process env — so the practical loss is the `~/.gotify` bootstrap, the `~/.local/bin` refresh, and the port/binary preflight warnings, not server configuration.
+`rgotify setup plugin-hook [--no-repair]` also still works if you want the exact former behavior in one shot. Note the server itself receives its config from process environment and `~/.gotify/.env`, not from the hook's process env — so the practical loss is the `~/.gotify` bootstrap, the `~/.local/bin` refresh, and the port/binary preflight warnings, not server configuration.
 
 Do not add Docker Compose, systemd, or service-bootstrap logic into the `setup` path.
 

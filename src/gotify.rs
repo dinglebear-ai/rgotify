@@ -28,6 +28,7 @@ impl GotifyClient {
         }
 
         let client = reqwest::ClientBuilder::new()
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(30))
             .build()
             .context("failed to build HTTP client")?;
@@ -104,38 +105,113 @@ impl GotifyClient {
             req = req.json(&b);
         }
 
-        let resp = req.send().await.map_err(|e| {
+        self.response(
+            req,
+            method == "DELETE" || path.starts_with("plugin/") && method == "POST",
+        )
+        .await
+    }
+
+    async fn response(&self, req: reqwest::RequestBuilder, allow_empty: bool) -> Result<Value> {
+        let mut resp = req.send().await.map_err(|e| {
             self.counters.inc_upstream_error();
-            anyhow::anyhow!(
-                "Gotify request failed: {e}\n\
-                 Hint: check that GOTIFY_URL ({}) is reachable and correct.",
-                self.base_url
-            )
+            anyhow::anyhow!("Gotify request failed: {}", e.without_url())
         })?;
-
         let status = resp.status();
-        if status.as_u16() == 204 {
-            return Ok(json!({ "status": "ok" }));
-        }
-
-        let body: Value = resp
-            .json()
-            .await
-            .context("failed to parse Gotify response")?;
-
         if !status.is_success() {
             self.counters.inc_upstream_error();
-            if status.as_u16() == 401 {
-                anyhow::bail!(
-                    "Gotify HTTP 401 Unauthorized: {body}\n\
-                     Hint: the token provided was rejected. Check that GOTIFY_CLIENT_TOKEN \
-                     (for management) or GOTIFY_APP_TOKEN (for send) is correct and not expired."
-                );
-            }
-            anyhow::bail!("Gotify HTTP {status}: {body}");
+            anyhow::bail!("Gotify HTTP {status}");
         }
+        const MAX_UPSTREAM_BYTES: usize = 4 * 1024 * 1024;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = resp.chunk().await.map_err(|e| {
+            self.counters.inc_upstream_error();
+            anyhow::anyhow!("Gotify response read failed: {}", e.without_url())
+        })? {
+            if bytes.len().saturating_add(chunk.len()) > MAX_UPSTREAM_BYTES {
+                self.counters.inc_upstream_error();
+                anyhow::bail!("Gotify response over 4 MiB; choose a smaller page");
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        if allow_empty && bytes.is_empty() {
+            return Ok(json!({"status":"ok"}));
+        }
+        let mut result: Value =
+            serde_json::from_slice(&bytes).context("failed to parse Gotify response")?;
+        redact(&mut result);
+        Ok(result)
+    }
 
-        Ok(body)
+    pub async fn info(&self) -> Result<Value> {
+        self.require_url()?;
+        self.counters.inc_upstream();
+        self.response(
+            self.client.get(format!("{}/gotifyinfo", self.base_url)),
+            false,
+        )
+        .await
+    }
+
+    pub async fn plugins(&self) -> Result<Value> {
+        self.get("plugin").await
+    }
+    pub async fn users(&self) -> Result<Value> {
+        self.get("user").await
+    }
+    pub async fn user(&self, id: i64) -> Result<Value> {
+        self.get(&format!("user/{id}")).await
+    }
+    pub async fn set_plugin(&self, id: i64, enable: bool) -> Result<Value> {
+        let action = if enable { "enable" } else { "disable" };
+        self.request(
+            "POST",
+            &format!("plugin/{id}/{action}"),
+            &self.client_token,
+            None,
+        )
+        .await
+    }
+    pub async fn delete_application_messages(&self, id: i64) -> Result<Value> {
+        self.delete(&format!("application/{id}/message")).await
+    }
+    pub async fn delete_application_image(&self, id: i64) -> Result<Value> {
+        self.delete(&format!("application/{id}/image")).await
+    }
+    pub async fn upload_application_image(
+        &self,
+        id: i64,
+        data: Vec<u8>,
+        extension: &str,
+    ) -> Result<Value> {
+        self.require_url()?;
+        anyhow::ensure!(
+            !self.client_token.is_empty(),
+            "GOTIFY_CLIENT_TOKEN is required"
+        );
+        let part = reqwest::multipart::Part::bytes(data).file_name(format!("icon.{extension}"));
+        let req = self
+            .client
+            .post(format!("{}/application/{id}/image", self.base_url))
+            .header("X-Gotify-Key", &self.client_token)
+            .multipart(reqwest::multipart::Form::new().part("file", part));
+        self.counters.inc_upstream();
+        self.response(req, false).await
+    }
+    pub async fn save_client(
+        &self,
+        id: Option<i64>,
+        name: &str,
+        expiry: Option<i64>,
+    ) -> Result<Value> {
+        let mut body = json!({"name":name});
+        if let Some(seconds) = expiry {
+            body["expiresAfterInactivitySeconds"] = json!(seconds);
+        }
+        match id {
+            Some(id) => self.put(&format!("client/{id}"), body).await,
+            None => self.post("client", &self.client_token, body).await,
+        }
     }
 
     // ── no-auth endpoints ─────────────────────────────────────────────────────
@@ -148,56 +224,16 @@ impl GotifyClient {
             return Ok(json!({ "status": "degraded", "reason": "GOTIFY_URL not configured" }));
         }
 
-        let url = format!("{}/health", self.base_url);
-        tracing::debug!(url = %url, "calling upstream health");
-
-        let result = self
-            .client
-            .get(&url)
-            .send()
+        self.counters.inc_upstream();
+        self.response(self.client.get(format!("{}/health", self.base_url)), false)
             .await
-            .context("health check failed")
-            .inspect(|r| {
-                let _ = r.status();
-                // parse synchronously not possible here — handled below
-            });
-
-        match result {
-            Ok(resp) => {
-                let val: Value = resp.json().await.unwrap_or(json!({ "status": "ok" }));
-                tracing::debug!("upstream health ok");
-                Ok(val)
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "upstream health check failed");
-                Err(e)
-            }
-        }
     }
 
     pub async fn version(&self) -> Result<Value> {
-        let span = tracing::info_span!("upstream.version");
-        let _guard = span.enter();
         self.require_url()?;
-
-        let url = format!("{}/version", self.base_url);
-        tracing::debug!(url = %url, "calling upstream version");
-
-        let result = self.client.get(&url).send().await;
-        match result {
-            Ok(resp) => {
-                let val: Value = resp
-                    .json()
-                    .await
-                    .context("failed to parse version response")?;
-                tracing::debug!("upstream version ok");
-                Ok(val)
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "upstream version call failed");
-                Err(anyhow::anyhow!("version check failed: {e}"))
-            }
-        }
+        self.counters.inc_upstream();
+        self.response(self.client.get(format!("{}/version", self.base_url)), false)
+            .await
     }
 
     // ── messages ──────────────────────────────────────────────────────────────
@@ -232,31 +268,17 @@ impl GotifyClient {
             url.push_str(&format!("&since={s}"));
         }
 
-        tracing::debug!(url = %url, "calling upstream messages");
+        tracing::debug!("calling upstream messages");
         self.counters.inc_upstream();
 
-        let resp = self
-            .client
-            .get(&url)
-            .header("X-Gotify-Key", &self.client_token)
-            .send()
-            .await
-            .map_err(|e| {
-                self.counters.inc_upstream_error();
-                anyhow::anyhow!("messages request failed: {e}")
-            })?;
-
-        let status = resp.status();
-        let body: Value = resp
-            .json()
-            .await
-            .context("failed to parse messages response")?;
-
-        if !status.is_success() {
-            self.counters.inc_upstream_error();
-            anyhow::bail!("Gotify HTTP {status}: {body}");
-        }
-
+        let body = self
+            .response(
+                self.client
+                    .get(&url)
+                    .header("X-Gotify-Key", &self.client_token),
+                false,
+            )
+            .await?;
         let count = body["messages"]
             .as_array()
             .map(|a| a.len())
@@ -338,9 +360,23 @@ impl GotifyClient {
         description: Option<&str>,
         default_priority: Option<i64>,
     ) -> Result<Value> {
+        self.create_application_sorted(name, description, default_priority, None)
+            .await
+    }
+
+    pub async fn create_application_sorted(
+        &self,
+        name: &str,
+        description: Option<&str>,
+        default_priority: Option<i64>,
+        sort_key: Option<&str>,
+    ) -> Result<Value> {
         let span = tracing::info_span!("upstream.create_application");
         let _guard = span.enter();
         let mut body = json!({ "name": name });
+        if let Some(key) = sort_key {
+            body["sortKey"] = json!(key);
+        }
         if let Some(d) = description {
             body["description"] = json!(d);
         }
@@ -357,17 +393,33 @@ impl GotifyClient {
         description: Option<&str>,
         default_priority: Option<i64>,
     ) -> Result<Value> {
+        self.update_application_sorted(app_id, name, description, default_priority, None)
+            .await
+    }
+
+    pub async fn update_application_sorted(
+        &self,
+        app_id: i64,
+        name: Option<&str>,
+        description: Option<&str>,
+        default_priority: Option<i64>,
+        sort_key: Option<&str>,
+    ) -> Result<Value> {
         let span = tracing::info_span!("upstream.update_application", app_id);
         let _guard = span.enter();
-        let mut body = json!({});
-        if let Some(n) = name {
-            body["name"] = json!(n);
-        }
-        if let Some(d) = description {
-            body["description"] = json!(d);
-        }
-        if let Some(p) = default_priority {
-            body["defaultPriority"] = json!(p);
+        // Gotify replaces these fields on PUT, even when omitted.
+        let current = self.applications().await?;
+        let app = current
+            .as_array()
+            .and_then(|apps| apps.iter().find(|a| a["id"].as_i64() == Some(app_id)))
+            .context("application not found")?;
+        let mut body = json!({
+            "name":name.or_else(||app["name"].as_str()).context("missing application name")?,
+            "description":description.or_else(||app["description"].as_str()).context("missing application description")?,
+            "defaultPriority":default_priority.or_else(||app["defaultPriority"].as_i64()).context("missing application priority")?
+        });
+        if let Some(key) = sort_key {
+            body["sortKey"] = json!(key);
         }
         self.put(&format!("application/{app_id}"), body).await
     }
@@ -398,8 +450,7 @@ impl GotifyClient {
     pub async fn create_client(&self, name: &str) -> Result<Value> {
         let span = tracing::info_span!("upstream.create_client");
         let _guard = span.enter();
-        self.post("client", &self.client_token, json!({ "name": name }))
-            .await
+        self.save_client(None, name, None).await
     }
 
     pub async fn delete_client(&self, client_id: i64) -> Result<Value> {
@@ -420,5 +471,27 @@ impl GotifyClient {
             Err(e) => tracing::warn!(error = %e, "upstream me failed"),
         }
         result
+    }
+}
+
+fn redact(value: &mut Value) {
+    match value {
+        Value::Array(values) => values.iter_mut().for_each(redact),
+        Value::Object(map) => {
+            map.retain(|key, _| {
+                !matches!(
+                    key.to_ascii_lowercase().as_str(),
+                    "token"
+                        | "password"
+                        | "secret"
+                        | "apikey"
+                        | "api_key"
+                        | "access_token"
+                        | "refresh_token"
+                )
+            });
+            map.values_mut().for_each(redact);
+        }
+        _ => {}
     }
 }

@@ -25,15 +25,15 @@ pub(super) fn get_prompt(request: GetPromptRequestParams) -> anyhow::Result<GetP
         "send_notification" => Ok(GetPromptResult::new(vec![
             PromptMessage::new_text(
                 Role::User,
-                "Use the gotify tool with action=send to send a push notification. \
+                "Use gotify_send to send a push notification. \
                  Required: message. Optional: title (default: 'Notification'), priority (0=min, 10=max).",
             ),
         ]).with_description("Send a Gotify push notification")),
         "check_status" => Ok(GetPromptResult::new(vec![
             PromptMessage::new_text(
                 Role::User,
-                "Use the gotify tool to: (1) action=health to check server status, \
-                 (2) action=messages with limit=10 to show recent notifications, \
+                "Use (1) gotify_health to check server status, \
+                 (2) gotify_messages with limit=10 to show recent notifications, \
                  then summarize the server state and any notable recent messages.",
             ),
         ]).with_description("Check Gotify server health and recent messages")),

@@ -16,6 +16,7 @@ test("maps supported platforms to release assets", () => {
     asset: "rgotify-x86_64.tar.gz",
     binary: "rgotify",
   });
+  assert.deepEqual(targetFor("darwin", "arm64"), { asset: "rgotify-macos-arm64.tar.gz", binary: "rgotify" });
   assert.deepEqual(targetFor("win32", "x64"), {
     asset: "rgotify-windows-x86_64.tar.gz",
     binary: "rgotify.exe",

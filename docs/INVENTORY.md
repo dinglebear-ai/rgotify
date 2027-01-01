@@ -10,17 +10,37 @@ Complete listing of all MCP actions, CLI commands, environment variables, and HT
 
 ## MCP tool: `gotify`
 
-One MCP tool is exposed. The required `action` argument selects the operation.
+Every action has a `gotify_<action>` tool with its own input schema.
+The legacy `gotify` tool also accepts these parameters plus `action`.
+
+### Gotify 3.2.0 coverage
+
+[Upstream spec](https://github.com/gotify/server/blob/v3.2.0/docs/spec.json):
+25 of 43 method/path pairs, including both global and per-app message reads.
+26 actions include two local actions (`status` and `help`). Route coverage
+does not mean all auth modes: sending always uses the configured app token.
+Use the Gotify UI for account and credential administration.
+
+Not exposed (18): eight `/auth/*` operations (interactive login/session
+flows), application security updates, client elevation, password changes,
+three admin account mutations, two plugin config operations and raw plugin
+display (arbitrary data including secrets), and the continuous `/stream`
+WebSocket. Pagination uses `next_since` as the next `since` value, not
+`next_offset`; text filtering and offset apply to the current page only.
 
 ### Read actions
 
 | Action | Description | Required params | Optional params |
 |--------|-------------|-----------------|-----------------|
+| `info` | Public server and login options | — | — |
+| `plugins` | Plugin metadata | — | — |
+| `users` | List users (admin) | — | — |
+| `user` | Get user (admin) | `user_id` | — |
 | `health` | Server health check (no Gotify auth) | — | — |
 | `version` | Server version (no Gotify auth) | — | — |
 | `me` | Current authenticated user | — | — |
-| `messages` | List messages | — | `app_id` (integer), `limit` (integer, default 50), `since` (integer message ID) |
-| `applications` | List all applications | — | — |
+| `messages` | List messages | — | `app_id` (integer), `limit` (integer, default 50), `since` (integer message ID), `query`, `offset` |
+| `applications` | List all applications | — | `name` substring |
 | `clients` | List all clients | — | — |
 | `status` | Runtime status, config snapshot, and counters | — | — |
 
@@ -28,10 +48,11 @@ One MCP tool is exposed. The required `action` argument selects the operation.
 
 | Action | Description | Required params | Optional params |
 |--------|-------------|-----------------|-----------------|
+| `update_client` | Rename client and optionally set expiry | `client_id`, `name` | `expires_after_inactivity_seconds` |
 | `send` | Send a push notification | `message` (string) | `title` (string), `priority` (integer), `extras` (object) |
-| `create_application` | Create an application | `name` (string) | `description` (string), `default_priority` (integer) |
-| `update_application` | Update an application | `app_id` (integer) | `name` (string), `description` (string), `default_priority` (integer) |
-| `create_client` | Create a client | `name` (string) | — |
+| `create_application` | Create an application | `name` (string) | `description` (string), `default_priority` (integer), `sort_key` |
+| `update_application` | Update an application | `app_id` (integer) | `name` (string), `description` (string), `default_priority` (integer), `sort_key` |
+| `create_client` | Create a client | `name` (string) | `expires_after_inactivity_seconds` |
 
 ### Destructive actions
 
@@ -39,6 +60,10 @@ Require `confirm=true` or `GOTIFY_ALLOW_DESTRUCTIVE=true`. Without either, retur
 
 | Action | Description | Required params |
 |--------|-------------|-----------------|
+| `delete_application_messages` | Clear one application's messages | `app_id`, `confirm` |
+| `delete_application_image` | Remove image | `app_id`, `confirm` |
+| `upload_application_image` | Replace image (PNG, JPEG or GIF up to 45 KiB) | `app_id`, `image_base64`, `confirm` |
+| `enable_plugin` / `disable_plugin` | Change plugin state | `plugin_id`, `confirm` |
 | `delete_message` | Delete one message | `id` (integer), `confirm` (boolean) |
 | `delete_all_messages` | Delete all messages | `confirm` (boolean) |
 | `delete_application` | Delete an application and all its messages | `app_id` (integer), `confirm` (boolean) |
@@ -63,6 +88,7 @@ rgotify me [--json]
 rgotify messages [--app-id N] [--limit N] [--since N] [--json]
 rgotify applications [--json]
 rgotify clients [--json]
+rgotify info | plugins | users | user <id> [--json]
 ```
 
 ### Write commands
@@ -70,7 +96,8 @@ rgotify clients [--json]
 ```
 rgotify send <message> [--title T] [--priority N] [--json]
 rgotify create app <name> [--description D] [--priority N] [--json]
-rgotify create client <name> [--json]
+rgotify create client <name> [--expires-after seconds] [--json]
+rgotify update client <id> <name> [--expires-after seconds] [--json]
 ```
 
 ### Destructive commands
@@ -80,6 +107,9 @@ rgotify delete message <id> [--confirm] [--json]
 rgotify delete all [--confirm] [--json]
 rgotify delete app <app_id> [--confirm] [--json]
 rgotify delete client <client_id> [--confirm] [--json]
+rgotify enable|disable plugin <id> --confirm
+rgotify delete app-image|app-messages <id> --confirm
+rgotify upload app-image <id> <image_base64> --confirm
 ```
 
 ### Server modes
@@ -128,13 +158,12 @@ rgotify --version
 |-------|---------|
 | `tokio` | Async runtime |
 | `axum` | HTTP framework |
-| `rmcp` | MCP SDK (Streamable HTTP + stdio) |
+| `rmcp` (=3.17.1) | MCP SDK (Streamable HTTP + stdio) |
 | `tower-http` | CORS and tracing middleware |
 | `reqwest` | Gotify REST API HTTP client |
 | `serde` / `serde_json` | Serialization |
-| `chrono` | Timestamps |
 | `toml` | Config file parsing |
-| `lab-auth` | OAuth/JWT auth |
+| `lab-auth` (labby-auth 2.11.0) | OAuth/JWT auth, encrypted token state |
 | `tracing` / `tracing-subscriber` | Structured logging |
 | `anyhow` | Error handling |
 | `url` | URL validation |

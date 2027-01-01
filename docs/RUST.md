@@ -22,7 +22,7 @@ The canonical reference is [soma/docs/RUST.md](https://github.com/dinglebear-ai/
 
 ## System prerequisites
 
-- Rust stable ≥ 1.86 (`rustup update stable`)
+- Rust 1.99.1 (see `rust-toolchain.toml`)
 - `clang` and `mold` for fast Linux builds: `apt install clang mold`
 - `just` command runner (optional): `cargo install just`
 

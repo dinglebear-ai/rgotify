@@ -172,6 +172,7 @@ fn print_usage() {
   rgotify setup plugin-hook [--no-repair] [--json]
 
 Read:
+  rgotify info | plugins | users | user <id> [--json]
   rgotify health [--json]                  Server health
   rgotify version [--json]                 Server version
   rgotify me [--json]                      Current user
@@ -181,10 +182,15 @@ Read:
 
 Write:
   rgotify send <message> [--title T] [--priority N] [--json]
-  rgotify create app <name> [--description D] [--priority N] [--json]
-  rgotify create client <name> [--json]
+  rgotify create app <name> [--description D] [--priority N] [--sort-key KEY] [--json]
+  rgotify update app <id> [--name NAME] [--description D] [--priority N] [--sort-key KEY] [--json]
+  rgotify create client <name> [--expires-after seconds] [--json]
+  rgotify update client <id> <name> [--expires-after seconds] [--json]
 
 Destructive (add --confirm):
+  rgotify enable|disable plugin <id> --confirm
+  rgotify delete app-messages|app-image <app_id> --confirm
+  rgotify upload app-image <app_id> <image_base64> --confirm
   rgotify delete message <id> [--confirm] [--json]
   rgotify delete all [--confirm] [--json]
   rgotify delete app <app_id> [--confirm] [--json]

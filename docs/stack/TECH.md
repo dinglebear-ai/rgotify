@@ -8,7 +8,7 @@ updated: "2026-07-30"
 
 Technology stack reference and rationale.
 
-## Language: Rust
+## Language: Rust 1.99.1
 
 - Single static binary — no runtime to install on the server.
 - Memory safety without GC — no unexpected pauses in the HTTP path.
@@ -30,7 +30,7 @@ Minimal, composable HTTP framework:
 - Native tower middleware support (CORS, tracing via `tower-http`).
 - Mounts the RMCP service as a tower-compatible handler.
 
-## MCP SDK: rmcp
+## MCP SDK: rmcp 3.17.1
 
 RMCP owns the MCP protocol lifecycle:
 - Streamable HTTP framing (stateless JSON-response mode).
@@ -40,11 +40,11 @@ RMCP owns the MCP protocol lifecycle:
 
 `gotify-rmcp` uses stateless JSON-response mode: `POST /mcp` returns `Content-Type: application/json`. No SSE streams.
 
-## HTTP client: reqwest
+## HTTP client: reqwest 0.13
 
 Async HTTP client for Gotify REST API calls:
 - `json` feature for automatic JSON serialization/deserialization.
-- `rustls-tls` feature for TLS without depending on OpenSSL.
+- `rustls` feature for TLS without depending on OpenSSL.
 - Custom header support for `X-Gotify-Key` authentication.
 
 This replaces any GraphQL or database driver — Gotify is a pure REST API. No SQL, no ORM, no connection pool.
@@ -55,17 +55,11 @@ This replaces any GraphQL or database driver — Gotify is a pure REST API. No S
 - `serde_json` — MCP tool argument/result payloads; Gotify API request/response bodies.
 - `toml` — `config.toml` parsing for local development.
 
-## Time: chrono
-
-RFC 3339 timestamp parsing and formatting. Used for:
-- `since` parameter in message queries.
-- Timestamp fields in Gotify API responses.
-
 ## Auth: lab-auth
 
-OAuth/JWT auth library from the homelab monorepo. Used for:
+OAuth/JWT auth library from the Labby repository (labby-auth 2.11.0). Used for:
 - Bearer token validation in the MCP HTTP server.
-- Optional OAuth mode (reserved for future use).
+- Optional OAuth mode with stable token encryption key and scoped JWTs.
 
 Static bearer token comparison uses constant-time equality to prevent timing attacks.
 
@@ -93,7 +87,6 @@ Structured, span-based logging:
 | `tower-http` | CORS and tracing middleware |
 | `reqwest` | Gotify REST API client |
 | `serde` / `serde_json` | Serialization |
-| `chrono` | Timestamps |
 | `toml` | Config file parsing |
 | `lab-auth` | OAuth/JWT auth |
 | `tracing` / `tracing-subscriber` | Structured logging |

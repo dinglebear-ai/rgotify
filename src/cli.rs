@@ -7,6 +7,16 @@ use serde_json::Value;
 use gotify_mcp::app::GotifyService;
 
 pub enum CliCommand {
+    Info,
+    Plugins,
+    Users,
+    User(i64),
+    UpdateClient(i64, String, Option<i64>),
+    ExpiringClient(String, i64),
+    DeleteAppMessages(i64, bool),
+    DeleteAppImage(i64, bool),
+    UploadAppImage(i64, String, bool),
+    SetPlugin(i64, bool, bool),
     Health,
     Version,
     Me,
@@ -32,6 +42,7 @@ pub enum CliCommand {
     CreateApplication {
         name: String,
         description: Option<String>,
+        sort_key: Option<String>,
         default_priority: Option<i64>,
     },
     DeleteApplication {
@@ -42,6 +53,7 @@ pub enum CliCommand {
         app_id: i64,
         name: Option<String>,
         description: Option<String>,
+        sort_key: Option<String>,
         default_priority: Option<i64>,
     },
     CreateClient {
@@ -64,7 +76,40 @@ impl CliCommand {
             .map(String::as_str)
             .collect();
 
+        let id = |value: &str| {
+            value
+                .parse::<i64>()
+                .ok()
+                .filter(|n| *n > 0)
+                .ok_or_else(|| anyhow::anyhow!("expected positive ID"))
+        };
+        let expiry = |value: &str| {
+            value
+                .parse::<i64>()
+                .ok()
+                .filter(|n| *n >= 0)
+                .ok_or_else(|| anyhow::anyhow!("expected nonnegative seconds"))
+        };
         let cmd = match rest.as_slice() {
+            ["info"] => Self::Info,
+            ["plugins"] => Self::Plugins,
+            ["users"] => Self::Users,
+            ["user", i] => Self::User(id(i)?),
+            ["update", "client", i, name] => Self::UpdateClient(id(i)?, name.to_string(), None),
+            ["update", "client", i, name, "--expires-after", seconds] => {
+                Self::UpdateClient(id(i)?, name.to_string(), Some(expiry(seconds)?))
+            }
+            ["create", "client", name, "--expires-after", seconds] => {
+                Self::ExpiringClient(name.to_string(), expiry(seconds)?)
+            }
+            ["delete", "app-messages", i] => Self::DeleteAppMessages(id(i)?, confirm),
+            ["delete", "app-image", i] => Self::DeleteAppImage(id(i)?, confirm),
+            ["upload", "app-image", i, data] => {
+                Self::UploadAppImage(id(i)?, data.to_string(), confirm)
+            }
+            [action @ ("enable" | "disable"), "plugin", i] => {
+                Self::SetPlugin(id(i)?, *action == "enable", confirm)
+            }
             ["health"] => Self::Health,
             ["version"] => Self::Version,
             ["me"] => Self::Me,
@@ -90,6 +135,7 @@ impl CliCommand {
             ["create", "app", name, ..] | ["create-app", name, ..] => Self::CreateApplication {
                 name: name.to_string(),
                 description: flag_str(&rest, "--description"),
+                sort_key: flag_str(&rest, "--sort-key"),
                 default_priority: flag_i64(&rest, "--priority")?,
             },
             ["update", "app", id, ..] | ["update-app", id, ..] => Self::UpdateApplication {
@@ -98,6 +144,7 @@ impl CliCommand {
                     .map_err(|_| anyhow::anyhow!("app_id must be an integer"))?,
                 name: flag_str(&rest, "--name"),
                 description: flag_str(&rest, "--description"),
+                sort_key: flag_str(&rest, "--sort-key"),
                 default_priority: flag_i64(&rest, "--priority")?,
             },
             ["delete", "app", id, ..] | ["delete-app", id, ..] => Self::DeleteApplication {
@@ -153,6 +200,35 @@ pub async fn run(service: &GotifyService, cmd: CliCommand, json: bool) -> Result
 
     let (label, data) = match cmd {
         CliCommand::Doctor => unreachable!("handled above"),
+        CliCommand::Info => ("info", service.info().await?),
+        CliCommand::Plugins => ("plugins", service.plugins().await?),
+        CliCommand::Users => ("users", service.users().await?),
+        CliCommand::User(i) => ("user", service.user(i).await?),
+        CliCommand::UpdateClient(i, name, expiry) => (
+            "update_client",
+            service.update_client(i, &name, expiry).await?,
+        ),
+        CliCommand::ExpiringClient(name, expiry) => (
+            "create_client",
+            service
+                .create_client_with_expiry(&name, Some(expiry))
+                .await?,
+        ),
+        CliCommand::DeleteAppMessages(i, confirm) => (
+            "delete_application_messages",
+            service.delete_application_messages(i, confirm).await?,
+        ),
+        CliCommand::DeleteAppImage(i, confirm) => (
+            "delete_application_image",
+            service.delete_application_image(i, confirm).await?,
+        ),
+        CliCommand::UploadAppImage(i, image, confirm) => (
+            "upload_application_image",
+            service.upload_application_image(i, &image, confirm).await?,
+        ),
+        CliCommand::SetPlugin(i, enable, confirm) => {
+            ("set_plugin", service.set_plugin(i, enable, confirm).await?)
+        }
         CliCommand::Health => ("health", service.health().await?),
         CliCommand::Version => ("version", service.version().await?),
         CliCommand::Me => ("me", service.me().await?),
@@ -186,10 +262,16 @@ pub async fn run(service: &GotifyService, cmd: CliCommand, json: bool) -> Result
             ref name,
             ref description,
             default_priority,
+            ref sort_key,
         } => (
             "create_application",
             service
-                .create_application(name, description.as_deref(), default_priority)
+                .create_application_sorted(
+                    name,
+                    description.as_deref(),
+                    default_priority,
+                    sort_key.as_deref(),
+                )
                 .await?,
         ),
         CliCommand::UpdateApplication {
@@ -197,14 +279,16 @@ pub async fn run(service: &GotifyService, cmd: CliCommand, json: bool) -> Result
             ref name,
             ref description,
             default_priority,
+            ref sort_key,
         } => (
             "update_application",
             service
-                .update_application(
+                .update_application_sorted(
                     app_id,
                     name.as_deref(),
                     description.as_deref(),
                     default_priority,
+                    sort_key.as_deref(),
                 )
                 .await?,
         ),
@@ -335,13 +419,13 @@ fn fmt_clients(data: &Value) {
             return;
         }
     };
-    println!("{:>4}  {:<32}  TOKEN", "ID", "NAME");
+    println!("{:>4}  {:<32}  LAST USED", "ID", "NAME");
     for c in clients {
         println!(
             "{:>4}  {:<32}  {}",
             c["id"].as_i64().unwrap_or(0),
             str_val_or(&c["name"], "?"),
-            str_val_or(&c["token"], "--"),
+            str_val_or(&c["lastUsed"], "--"),
         );
     }
     println!("\n{} client(s)", clients.len());

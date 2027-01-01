@@ -37,6 +37,9 @@ target_asset() {
   arch="$(uname -m)"
 
   case "${os}:${arch}" in
+    darwin:arm64)
+      printf '%s-macos-arm64.tar.gz' "${BINARY_NAME}"
+      ;;
     linux:x86_64|linux:amd64)
       printf '%s-x86_64.tar.gz' "${BINARY_NAME}"
       ;;
@@ -55,6 +58,7 @@ need curl
 need install
 need mktemp
 need tar
+command -v sha256sum >/dev/null || need shasum
 
 asset="$(target_asset)"
 tmpdir="$(mktemp -d)"
@@ -78,6 +82,16 @@ fi
 printf 'Downloading %s
 ' "${url}" >&2
 curl -fsSL "${url}" -o "${tmpdir}/${asset}"
+curl -fsSL "${url}.sha256" -o "${tmpdir}/checksum"
+expected="$(awk 'NR==1{print $1}' "${tmpdir}/checksum")"
+if command -v sha256sum >/dev/null; then
+  actual="$(sha256sum "${tmpdir}/${asset}" | awk '{print $1}')"
+else
+  actual="$(shasum -a 256 "${tmpdir}/${asset}" | awk '{print $1}')"
+fi
+[[ "$expected" =~ ^[a-fA-F0-9]{64}$ && "$actual" == "$expected" ]] || { echo "checksum mismatch" >&2; exit 1; }
+contents="$(tar -tzf "${tmpdir}/${asset}")"
+[[ "$contents" == "$BINARY_NAME" || "$contents" == "$BINARY_NAME.exe" ]] || { echo "unexpected archive contents" >&2; exit 1; }
 tar -xzf "${tmpdir}/${asset}" -C "${tmpdir}"
 
 binary="${tmpdir}/${BINARY_NAME}"

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Add typed Gotify tools with the legacy dispatcher, server info, plugin and
+  user discovery, plugin toggles, application image and per-app message
+  management, sort keys, and client updates and expiry.
+- Honor documented write scopes, retain confirmation gates, redact tokens
+  from responses and stop forwarding raw upstream errors or redirects.
+- Preserve omitted application fields, expose paging cursors, and handle
+  empty mutation responses.
+
 ## [0.2.0](https://github.com/dinglebear-ai/rgotify/compare/v0.1.2...v0.2.0) (2026-08-05)
 
 

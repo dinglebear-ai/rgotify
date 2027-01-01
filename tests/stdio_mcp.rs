@@ -47,7 +47,39 @@ async fn stdio_child_process_lists_tools_and_calls_queries() {
 
     let tools = service.list_tools(Default::default()).await.unwrap();
     let names: Vec<&str> = tools.tools.iter().map(|tool| tool.name.as_ref()).collect();
-    assert_eq!(names, vec!["gotify"]);
+    assert_eq!(names.len(), 27);
+    assert!(names.contains(&"gotify"));
+    assert!(names.contains(&"gotify_plugins"));
+    let definitions = serde_json::to_value(&tools.tools).unwrap();
+    let actions = definitions[0]["inputSchema"]["properties"]["action"]["enum"]
+        .as_array()
+        .unwrap();
+    assert_eq!(actions.len(), 26);
+    for action in actions {
+        let expected = format!("gotify_{}", action.as_str().unwrap());
+        let schema = &definitions
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == expected)
+            .unwrap()["inputSchema"];
+        assert_eq!(schema["additionalProperties"], false);
+        let properties = schema["properties"].as_object().unwrap();
+        assert!(!properties.contains_key("action"));
+        for required in schema["required"].as_array().unwrap() {
+            assert!(properties.contains_key(required.as_str().unwrap()));
+        }
+        if expected == "gotify_send" {
+            assert_eq!(schema["required"], json!(["message"]));
+            assert_eq!(properties["priority"]["type"], "integer");
+            assert_eq!(properties.len(), 4);
+        }
+    }
+    let direct = service
+        .call_tool(CallToolRequestParams::new("gotify_help"))
+        .await
+        .unwrap();
+    assert!(text_content_json(&direct)["help"].is_string());
 
     let status = service
         .call_tool(
