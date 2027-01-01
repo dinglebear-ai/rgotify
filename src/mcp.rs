@@ -4,6 +4,7 @@ use lab_auth::AuthLayer;
 
 use crate::{app::GotifyService, config::McpConfig};
 
+mod icons;
 mod prompts;
 mod rmcp_server;
 mod routes;

@@ -1,3 +1,5 @@
+![Rgotify](https://raw.githubusercontent.com/dinglebear-ai/rgotify/main/assets/brand/banner.png)
+
 # gotify-rmcp
 
 Gotify notifications and app, client, and message management over MCP and CLI.
