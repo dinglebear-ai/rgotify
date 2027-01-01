@@ -22,7 +22,7 @@ The repo, crate, binary, and npm package deliberately have four different names.
 
 ### rmcp version
 
-`Cargo.toml` exactly pins `rmcp = "=3.11.0"` through
+`Cargo.toml` exactly pins `rmcp = "=3.17.1"` through
 `[workspace.dependencies]`, matching `Cargo.lock`.
 
 `lab-auth` is pinned by git rev to `dinglebear-ai/labby` (crate `labby-auth`, locally aliased to `lab-auth`).
@@ -202,6 +202,8 @@ CLI subcommands with no MCP counterpart: `serve`, `serve mcp`, `mcp`, `doctor`, 
 
 ## Plugin Setup — Manual, No Hooks
 
+Generate the self-contained Claude and Codex Agent Plugin packs with `python3 scripts/generate-native-plugins.py`. Both use the same stdio npx entry and existing environment or appdata; no client-specific userConfig is required.
+
 **This plugin ships no Claude Code hooks.** `plugins/gotify/hooks/hooks.json` (a `SessionStart` hook plus a `ConfigChange`/`user_settings` hook, both running `rgotify setup plugin-hook`) was removed, along with the `plugins/gotify/scripts/plugin-setup.sh` wrapper.
 
 What that automation used to do, every session start and on every user-settings change:
@@ -218,7 +220,7 @@ rgotify setup install    # copy the binary into ~/.local/bin
 rgotify setup check      # read-only verification
 ```
 
-`rgotify setup plugin-hook [--no-repair]` also still works if you want the exact former behavior in one shot. Note the server itself receives its config from `.mcp.json`'s `${user_config.*}` block, not from the hook's process env — so the practical loss is the `~/.gotify` bootstrap, the `~/.local/bin` refresh, and the port/binary preflight warnings, not server configuration.
+`rgotify setup plugin-hook [--no-repair]` also still works if you want the exact former behavior in one shot. Note the server itself receives its config from process environment and `~/.gotify/.env`, not from the hook's process env — so the practical loss is the `~/.gotify` bootstrap, the `~/.local/bin` refresh, and the port/binary preflight warnings, not server configuration.
 
 Do not add Docker Compose, systemd, or service-bootstrap logic into the `setup` path.
 

@@ -82,7 +82,7 @@ and the shipped binary uses the short Rust CLI name `rgotify`.
 | Release installer | `curl -fsSL https://raw.githubusercontent.com/dinglebear-ai/rgotify/main/scripts/install.sh \| bash` | Host installs without Node. | Installs `rgotify` for the current Linux host. |
 | Docker / Compose | `docker compose up -d` | Shared HTTP MCP deployments. | Reads `.env` and exposes container port `40020`. |
 | Build from source | `cargo build --release` | Development and audits. | Produces `target/release/rgotify`. |
-| Plugin | `claude plugin install plugins/gotify` | Claude Code local plugin setup from this checkout. | Ships no hooks — run `rgotify setup repair` once by hand afterwards. |
+| Plugin | `claude plugin install plugins/gotify/claude` | Claude Code local plugin setup from this checkout. | Ships no hooks — run `rgotify setup repair` once by hand afterwards. |
 
 ### npm / npx
 
@@ -113,7 +113,7 @@ cargo build --release
 ./target/release/rgotify --help
 ```
 
-Minimum supported Rust version: 1.86.
+Minimum supported Rust version: 1.99.1.
 
 ## Quickstart
 
@@ -471,7 +471,7 @@ Gotify API behavior stay outside the MCP and CLI shims.
 | GitHub Releases | `.github/workflows/*`, `scripts/install.sh` | Package version, binary name, checksums, supported platforms. |
 | Docker / Compose | `config/Dockerfile`, `docker-compose*.yml` | Exposed port `40020`, healthcheck `/health`, env file contract. |
 | MCP registry | `server.json` | Server identity `tv.nashost/gotify-rmcp`, env vars, transport URL, package version. |
-| Plugin | `plugins/gotify` | Runtime command, user config, bundled metadata. No hooks are shipped. |
+| Plugin | `plugins/gotify` | Independent Claude and Codex packages, legacy manifest, runtime command and bundled skills. No hooks are shipped. |
 | Docs | `README.md`, `docs/INVENTORY.md`, `docs/QUICKSTART.md` | Current binary name, default port, action list, and env names. |
 
 Release invariant: npm package version, Rust crate version, `server.json.version`,
@@ -532,11 +532,13 @@ and configure bearer or OAuth auth before exposing the server beyond loopback.
 
 ### Plugin
 
+The self-contained Agent Plugin 1.0 packages under `plugins/gotify/claude` and `plugins/gotify/codex` each expose the same stdio MCP connection. Existing plugin-only user settings must be migrated to `~/.gotify/.env` or the host environment (including the upstream credentials). Do not copy credentials into plugin files. The legacy combined package at `plugins/gotify` remains compatible with this configuration.
+
 The plugin ships **no Claude Code hooks**, so nothing runs setup for you. Run it
 once by hand after installing or updating the plugin:
 
 ```bash
-claude plugin install plugins/gotify
+claude plugin install plugins/gotify/claude
 
 rgotify setup repair     # create ~/.gotify and its .env, then re-check
 rgotify setup install    # copy the binary into ~/.local/bin so it is on PATH
@@ -547,7 +549,7 @@ rgotify setup check      # read-only verification
 `rgotify setup install` keeps a terminal-callable copy in `~/.local/bin` (repeat
 it after `/plugin update`). `rgotify setup check` verifies appdata, `.env`,
 binary-on-PATH, and that port 40020 is free. The server itself takes its config
-from the plugin's `.mcp.json` `${user_config.*}` block, so these commands
+from the inherited environment and `~/.gotify/.env`, so these commands
 bootstrap the local environment rather than configure the server.
 
 ## Troubleshooting

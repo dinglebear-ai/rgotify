@@ -51,3 +51,18 @@ done < <(find "${skills_dir}" -mindepth 2 -maxdepth 2 -name SKILL.md | sort)
 (( skill_count > 0 )) || { echo "MISSING: ${skills_dir}/*/SKILL.md"; exit 1; }
 
 echo "OK"
+
+# Verify both self-contained Agent Plugin distributions and native skill paths.
+for platform in claude codex; do
+  pack="$plugin_root/$platform"
+  [[ "$platform" == claude ]] && hidden=.claude || hidden=.agents
+  for manifest in "$pack/plugin.json" "$pack/.$platform-plugin/plugin.json"; do
+    jq -e '.name == "gotify" and .license == "AGPL-3.0-only" and (has("hooks")|not) and (has("userConfig")|not) and (has("version")|not)' "$manifest" >/dev/null
+  done
+  for mcp in "$pack/mcp.json" "$pack/.mcp.json"; do
+    jq -e '.mcpServers.gotify == {"type":"stdio","command":"npx","args":["-y","@dinglebear/rgotify","mcp"]}' "$mcp" >/dev/null
+  done
+  cmp "$plugin_root/skills/gotify/SKILL.md" "$pack/skills/gotify/SKILL.md"
+  cmp "$plugin_root/skills/gotify/SKILL.md" "$pack/$hidden/skills/gotify/SKILL.md"
+  [[ ! -e "$pack/hooks" ]]
+done

@@ -12,7 +12,7 @@ updated: "2026-07-30"
 Claude / MCP client  (Claude Code, Codex, curl)
          │
          ▼
-HTTP Transport (axum, port 9158)
+HTTP Transport (axum, port 40020)
          │
          ▼
 Auth Middleware  (bearer token check)
@@ -39,7 +39,7 @@ Gotify REST API  (external server)
 
 | Args | Entry point | Description |
 |------|-------------|-------------|
-| (none), `serve`, `serve mcp` | `serve_mcp()` | RMCP Streamable HTTP on port 9158 |
+| (none), `serve`, `serve mcp` | `serve_mcp()` | RMCP Streamable HTTP on port 40020 |
 | `mcp` | `serve_stdio_mcp()` | RMCP stdio transport for local child-process clients |
 | anything else | `run_cli()` | Direct CLI execution |
 
@@ -65,7 +65,7 @@ All three entry points load the same `Config` and construct the same `GotifyServ
 
 ### mcp/tools.rs — MCP shim
 
-- `execute_tool(state, name, args)` — top-level tool dispatch. Only tool name is `"gotify"`.
+- `execute_tool(state, name, args)` — top-level tool dispatch. The catalog binds each typed `gotify_*` operation to its schema and scope; the legacy `gotify` router remains supported.
 - `dispatch(state, args)` — matches on `action` string, extracts typed args from `serde_json::Value`, calls `GotifyService`.
 - Zero business logic. If parsing fails, returns a typed `anyhow::Error`.
 
@@ -84,13 +84,13 @@ All three entry points load the same `Config` and construct the same `GotifyServ
 ## Request flow (MCP)
 
 ```
-POST /mcp  { "method": "tools/call", "params": { "name": "gotify", "arguments": { "action": "send", ... } } }
+POST /mcp  { "method": "tools/call", "params": { "name": "gotify_send", "arguments": { "message": "..."} } }
    ↓
 Auth middleware  (checks Authorization: Bearer header)
    ↓
 RMCP layer  (validates JSON-RPC envelope, routes to tool handler)
    ↓
-execute_tool("gotify", args)
+execute_tool("send", args)
    ↓
 dispatch() → match "send" → GotifyService::send(...)
    ↓

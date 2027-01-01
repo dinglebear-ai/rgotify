@@ -11,7 +11,7 @@ Get Claude sending push notifications to your Gotify server in 5 minutes.
 ## Prerequisites
 
 - A running [Gotify](https://gotify.net/) server
-- Rust 1.86+ (`rustup update stable`)
+- Rust 1.99.1 (as pinned in `rust-toolchain.toml`)
 
 ## Step 1: Get your tokens from Gotify
 
@@ -31,7 +31,7 @@ You need two tokens. Create them in the Gotify web UI:
 
 ```bash
 git clone https://github.com/dinglebear-ai/rgotify
-cd gotify-rmcp
+cd rgotify
 cargo build --release
 ```
 
@@ -44,7 +44,7 @@ export GOTIFY_URL=https://gotify.example.com
 export GOTIFY_CLIENT_TOKEN=Cxxxxxxxxxxxxxxxx   # client token from step 1
 export GOTIFY_APP_TOKEN=Axxxxxxxxxxxxxxxx      # app token from step 1
 export GOTIFY_MCP_TOKEN=$(openssl rand -hex 32)  # bearer token for MCP auth
-echo "MCP token: $GOTIFY_MCP_TOKEN"
+# Store the generated token in your secret configuration; do not print it.
 ```
 
 ## Step 4: Start the server
@@ -61,7 +61,7 @@ echo "MCP token: $GOTIFY_MCP_TOKEN"
 curl -sf http://localhost:40020/health
 # -> {"status":"ok"}
 
-# Send a test notification
+# Only if you explicitly want to send a real test notification
 curl -s -X POST http://localhost:40020/mcp \
   -H "Content-Type: application/json" \
   -H "Accept: application/json" \
@@ -71,9 +71,8 @@ curl -s -X POST http://localhost:40020/mcp \
     "id": 1,
     "method": "tools/call",
     "params": {
-      "name": "gotify",
+      "name": "gotify_send",
       "arguments": {
-        "action": "send",
         "message": "Hello from gotify-rmcp!",
         "title": "Test"
       }

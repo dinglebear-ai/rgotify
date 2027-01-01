@@ -158,13 +158,12 @@ rgotify --version
 |-------|---------|
 | `tokio` | Async runtime |
 | `axum` | HTTP framework |
-| `rmcp` | MCP SDK (Streamable HTTP + stdio) |
+| `rmcp` (=3.17.1) | MCP SDK (Streamable HTTP + stdio) |
 | `tower-http` | CORS and tracing middleware |
 | `reqwest` | Gotify REST API HTTP client |
 | `serde` / `serde_json` | Serialization |
-| `chrono` | Timestamps |
 | `toml` | Config file parsing |
-| `lab-auth` | OAuth/JWT auth |
+| `lab-auth` (labby-auth 2.11.0) | OAuth/JWT auth, encrypted token state |
 | `tracing` / `tracing-subscriber` | Structured logging |
 | `anyhow` | Error handling |
 | `url` | URL validation |
