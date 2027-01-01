@@ -1,0 +1,163 @@
+name: Docker Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Existing published Git release tag to build or recover
+        required: true
+        type: string
+
+# Serialize promotion, including manual recovery. Never replace a published
+# version image with a different digest.
+concurrency:
+  group: rgotify-docker-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/dinglebear-ai/rgotify
+
+jobs:
+  publish:
+    name: Build, scan and publish linux/amd64 container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out reviewed release packaging
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.sha }}
+          path: policy
+          persist-credentials: false
+
+      - name: Resolve existing published tag
+        id: metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag_name }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Recovery must use reviewed workflow on main"
+            exit 1
+          fi
+          # Docker tag syntax excludes semver build metadata (+).
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          release="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft)"
+          jq -e --arg tag "$TAG" '.tagName == $tag and .isDraft == false' <<< "$release" >/dev/null
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out immutable release source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: refs/tags/${{ steps.metadata.outputs.tag }}
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+
+      - name: Verify source and stage packaging only
+        id: source
+        env:
+          TAG: ${{ steps.metadata.outputs.tag }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(git -C source rev-parse HEAD)"
+          [[ "$sha" == "$(git -C source rev-list -n 1 "refs/tags/$TAG")" ]]
+          python3 - <<'PY'
+          import os
+          import tomllib
+          with open("source/Cargo.toml", "rb") as f:
+              version = tomllib.load(f)["workspace"]["package"]["version"]
+          assert version == os.environ["VERSION"], "release tag and source version differ"
+          PY
+          # A recovery may use updated Docker packaging from reviewed main,
+          # but the actual Rust code and Cargo.lock remain at the original tag.
+          install -m 644 policy/config/Dockerfile source/config/Dockerfile
+          install -m 644 policy/config/container-runtime.rs source/config/container-runtime.rs
+          while IFS= read -r changed; do
+            case "$changed" in
+              config/Dockerfile|config/container-runtime.rs) ;;
+              *) echo "::error::Unexpected release source change: $changed"; exit 1 ;;
+            esac
+          done < <(git -C source diff --name-only)
+          while IFS= read -r added; do
+            [[ "$added" == config/container-runtime.rs ]] || { echo "::error::Unexpected release source addition: $added"; exit 1; }
+          done < <(git -C source ls-files --others --exclude-standard)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build uniquely tagged candidate with provenance and SBOM
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./source
+          file: ./source/config/Dockerfile
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE }}:candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
+            org.opencontainers.image.version=${{ steps.metadata.outputs.version }}
+            io.dinglebear.packaging.revision=${{ github.sha }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=rgotify-container-amd64
+          cache-to: type=gha,mode=max,scope=rgotify-container-amd64
+          push: true
+
+      - name: Scan exact candidate digest
+        uses: aquasecurity/trivy-action@c07df6fec6fa692e6fd1200d50aaa1fdd66f03c8
+        with:
+          version: v0.72.0
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          scanners: vuln,secret
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: false
+          exit-code: "1"
+
+      - name: Verify exact candidate in isolated container
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          PACKAGING_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          ref="$IMAGE@$DIGEST"
+          docker pull --platform linux/amd64 "$ref"
+          [[ "$(docker image inspect "$ref" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$SOURCE_SHA" ]]
+          [[ "$(docker image inspect "$ref" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" == "$VERSION" ]]
+          [[ "$(docker image inspect "$ref" --format '{{index .Config.Labels "io.dinglebear.packaging.revision"}}')" == "$PACKAGING_SHA" ]]
+          bash policy/scripts/smoke-container.sh "$ref" "$VERSION"
+
+      - name: Promote verified digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAG: ${{ steps.metadata.outputs.tag }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: bash policy/scripts/promote-container.sh

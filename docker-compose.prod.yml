@@ -20,22 +20,17 @@ x-common-service: &common-service
 services:
   gotify-mcp:
     <<: *common-service
-    image: ghcr.io/dinglebear-ai/rgotify:latest
+    image: ${RGOTIFY_IMAGE:-ghcr.io/dinglebear-ai/rgotify:latest}
     container_name: rgotify
     env_file:
       - path: .env
         required: false
+    environment:
+      GOTIFY_MCP_PORT: "40020"
     ports:
-      - "198.51.100.1:${GOTIFY_MCP_PORT:-40020}:40020/tcp"
-      - "192.0.2.6:${GOTIFY_MCP_PORT:-40020}:40020/tcp"
+      - "${GOTIFY_MCP_BIND_ADDRESS:-127.0.0.1}:${GOTIFY_MCP_HOST_PORT:-${GOTIFY_MCP_PORT:-40020}}:40020/tcp"
     volumes:
       - ${HOME}/.gotify:/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:40020/health || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
     deploy:
       resources:
         limits:
