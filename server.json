@@ -3,7 +3,7 @@
   "name": "ai.dinglebear/rgotify",
   "title": "Gotify RMCP",
   "description": "Lets your AI app send Gotify notifications and look after your messages, apps and clients.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "websiteUrl": "https://rgotify.dinglebear.ai",
   "repository": {
     "url": "https://github.com/dinglebear-ai/rgotify",
@@ -31,7 +31,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@dinglebear/rgotify",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "runtimeHint": "npx",
       "packageArguments": [
         {
@@ -111,11 +111,11 @@
       "namespace": "ai.dinglebear",
       "dnsDomain": "dinglebear.ai",
       "distribution": {
-        "npm": "@dinglebear/rgotify@0.3.0",
+        "npm": "@dinglebear/rgotify@0.4.0",
         "nodePackage": "@dinglebear/rgotify"
       },
       "buildInfo": {
-        "version": "0.3.0",
+        "version": "0.4.0",
         "repository": "https://github.com/dinglebear-ai/rgotify"
       }
     }
