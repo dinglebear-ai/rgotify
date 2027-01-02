@@ -301,7 +301,7 @@ Deleted messages, apps and clients don't come back.
 | Prompt | `check_status` | Checks Gotify and sums up recent messages |
 | Resource | `gotify://schema/mcp-tool` | The exact inputs of every tool |
 
-[The full list](docs/INVENTORY.md) says which parts of Gotify 3.2.0 are covered
+[The full list](https://github.com/dinglebear-ai/rgotify/blob/main/docs/INVENTORY.md) says which parts of Gotify 3.2.0 are covered
 and which are left out on purpose.
 
 ## Use the command line
@@ -392,7 +392,7 @@ These matter when you run `rgotify serve`.
 ### Sign-in with Google
 
 These matter when you set `GOTIFY_MCP_AUTH_MODE=oauth`. You can also set all but the
-encryption key in `config.toml`. [`config.example.toml`](config.example.toml) has the names.
+encryption key in `config.toml`. [`config.example.toml`](https://github.com/dinglebear-ai/rgotify/blob/main/config.example.toml) has the names.
 
 | Setting | Default | What it is |
 |---|---|---|
@@ -628,16 +628,16 @@ More MCP servers from Dinglebear:
 
 ## More docs
 
-- [Quickstart](docs/QUICKSTART.md): from nothing to a first notification.
-- [Full list](docs/INVENTORY.md): every action, command, setting and address.
-- [Rust setup](docs/RUST.md): what you need to build it.
-- [How it is built](docs/stack/ARCH.md) and [what it is built with](docs/stack/TECH.md).
-- [`server.json`](server.json): its entry in the MCP registry.
-- [Security](SECURITY.md): how to report a problem in private.
+- [Quickstart](https://github.com/dinglebear-ai/rgotify/blob/main/docs/QUICKSTART.md): from nothing to a first notification.
+- [Full list](https://github.com/dinglebear-ai/rgotify/blob/main/docs/INVENTORY.md): every action, command, setting and address.
+- [Rust setup](https://github.com/dinglebear-ai/rgotify/blob/main/docs/RUST.md): what you need to build it.
+- [How it is built](https://github.com/dinglebear-ai/rgotify/blob/main/docs/stack/ARCH.md) and [what it is built with](https://github.com/dinglebear-ai/rgotify/blob/main/docs/stack/TECH.md).
+- [`server.json`](https://github.com/dinglebear-ai/rgotify/blob/main/server.json): its entry in the MCP registry.
+- [Security](https://github.com/dinglebear-ai/rgotify/blob/main/SECURITY.md): how to report a problem in private.
 
 ## License
 
-The parts written by Dinglebear are licensed under [AGPL-3.0-only](LICENSE). If your
+The parts written by Dinglebear are licensed under [AGPL-3.0-only](https://github.com/dinglebear-ai/rgotify/blob/main/LICENSE). If your
 organization needs other terms, you can get a separate commercial license. Code from
 others keeps its own license. See
 [LICENSING.md](https://github.com/dinglebear-ai/rgotify/blob/main/LICENSING.md).
