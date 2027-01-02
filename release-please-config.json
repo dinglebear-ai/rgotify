@@ -72,6 +72,11 @@
           "path": "Cargo.toml",
           "jsonpath": "$.workspace.package.version"
         },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value == 'gotify-mcp')].version"
+        },
         "packages/gotify-rmcp/package.json",
         {
           "type": "json",
