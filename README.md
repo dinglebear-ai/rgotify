@@ -243,6 +243,12 @@ config files, or the MCP client's secret storage.
 
 ## MCP Tool Reference
 
+MCP initialization advertises the server title, description and tool usage guidance.
+The configured protocol server name and package version are unchanged. Tool discovery and the schema resource include explicit read-only and destructive hints. Sends and creates are additive writes, not reads; changes to existing state are classified conservatively. The legacy mixed-operation dispatcher remains write-capable. MCP tools also advertise per-operation output schemas. Successful JSON object results retain their original keys as structuredContent; the existing JSON text is unchanged. Unexpected upstream response shapes are retained in an explicit `unstructured` field rather than falsely typed. Array-valued Gotify list results use the named `applications`, `clients`, `users` or `plugins` wrapper for structuredContent.
+
+Use individual gotify_* tools; gotify_help documents inputs and the legacy gotify dispatcher is for compatibility. Discover IDs with gotify_applications, gotify_clients or gotify_messages before changing a specific object; message query and offset apply within the fetched page, and since is the cursor for older messages. gotify_send sends a real notification via the configured application token; management uses the configured client token. Do not supply or disclose credentials as tool arguments. Authenticated HTTP read tools require gotify:read or gotify:write; sending and management changes require gotify:write. Gotify user reads additionally require upstream admin rights. Help requires no extra scope. Stdio is trusted local process access. Only send or modify with user authorization; provide confirm=true after approval for operations requiring confirmation, including deletion, replacing or removing images, and enabling or disabling plugins.
+
+
 Use `gotify_<action>` directly. For example, call `gotify_messages` with
 `{"app_id":7,"limit":10}`. Legacy callers can use `gotify` with
 `{"action":"messages","app_id":7,"limit":10}`. Do not pass `action` to a

@@ -23,6 +23,11 @@ async fn fixture() -> (Router, mpsc::Receiver<Capture>) {
  tx.send((format!("{method} {uri}"),key.into(),body)).await.unwrap();
  let response=match (method.as_str(),uri.path()){
  (_, "/user/400")=>return (StatusCode::BAD_REQUEST,"not-json: PRIVATE").into_response(),
+ ("GET","/gotifyinfo")=>json!({"version":"fixture","registration":false}),
+ ("GET","/version")=>json!({"version":"fixture","commit":"fixture"}),
+ ("GET","/health")=>json!({"status":"ok"}),
+ ("GET","/user")=>json!([{"id":7,"name":"fixture","admin":true}]),
+ ("GET","/client")=>json!([{"id":7,"name":"fixture"}]),
  ("GET","/application")=>json!([{"name":"app","id":7,"token":"PRIVATE","description":"keep","defaultPriority":4}]),
  ("GET","/plugin")=>json!([{"id":7,"token":"PRIVATE"}]),
  ("GET","/application/8/message")=>json!([{"id":76,"message":"legacy"}]),
@@ -73,7 +78,24 @@ fn success(v: Value) -> Value {
         v["error"].is_null() && v["result"]["isError"] != true,
         "{v}"
     );
-    serde_json::from_str(v["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
+    let text: Value =
+        serde_json::from_str(v["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let structured = &v["result"]["structuredContent"];
+    assert!(structured.is_object(), "{v}");
+    assert!(
+        structured.get("unstructured").is_none(),
+        "unexpected fallback: {v}"
+    );
+    if text.is_array() {
+        assert!(
+            ["applications", "clients", "plugins", "users"]
+                .iter()
+                .any(|key| structured[*key] == text)
+        );
+    } else {
+        assert_eq!(structured, &text);
+    }
+    text
 }
 #[tokio::test]
 async fn gotify_v3_routes_and_token_selection() {
@@ -183,11 +205,14 @@ async fn gotify_v3_routes_and_token_selection() {
             _ => {}
         }
     }
+    success(call(&app, "gotify_help", json!({})).await);
+    success(call(&app, "gotify_status", json!({})).await);
+    assert_eq!(rx.try_recv().unwrap().0, "GET /health");
     success(
         call(
             &app,
-            "gotify",
-            json!({"action":"update_application","app_id":7,"name":"new","sort_key":"a2"}),
+            "gotify_update_application",
+            json!({"app_id":7,"name":"new","sort_key":"a2"}),
         )
         .await,
     );
@@ -198,6 +223,8 @@ async fn gotify_v3_routes_and_token_selection() {
         serde_json::from_slice::<Value>(&body).unwrap(),
         json!({"name":"new","description":"keep","defaultPriority":4,"sortKey":"a2"})
     );
+    success(call(&app, "gotify", json!({"action":"applications"})).await);
+    assert_eq!(rx.try_recv().unwrap().0, "GET /application");
     assert_eq!(
         call(&app, "gotify_user", json!({"user_id":400})).await["result"]["isError"],
         true

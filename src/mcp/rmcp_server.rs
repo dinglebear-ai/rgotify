@@ -8,7 +8,7 @@ use rmcp::{
         GetPromptRequestParams, GetPromptResponse, Implementation, ListPromptsResult,
         ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
         ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
-        ServerConfig, Tool,
+        ServerConfig, Tool, ToolAnnotations,
     },
     service::RequestContext,
     transport::streamable_http_server::{
@@ -84,7 +84,7 @@ impl ServerHandler for GotifyRmcpServer {
                     elapsed_ms = started.elapsed().as_millis(),
                     "MCP tool execution completed"
                 );
-                tool_result_from_json(result)
+                tool_result_from_json(action, result)
             }
             Err(error) if is_validation_error(&error) => {
                 tracing::warn!(
@@ -169,6 +169,7 @@ impl ServerHandler for GotifyRmcpServer {
     // ── server info ───────────────────────────────────────────────────────────
 
     fn get_info(&self) -> ServerConfig {
+        let instructions = "Use individual gotify_* tools; gotify_help documents inputs and the legacy gotify dispatcher is for compatibility. Discover IDs with gotify_applications, gotify_clients or gotify_messages before changing a specific object; message query and offset apply within the fetched page, and since is the cursor for older messages. gotify_send sends a real notification via the configured application token; management uses the configured client token. Do not supply or disclose credentials as tool arguments. Authenticated HTTP read tools require gotify:read or gotify:write; sending and management changes require gotify:write. Gotify user reads additionally require upstream admin rights. Help requires no extra scope. Stdio is trusted local process access. Only send or modify with user authorization; provide confirm=true after approval for operations requiring confirmation, including deletion, replacing or removing images, and enabling or disabling plugins.";
         ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
@@ -176,10 +177,12 @@ impl ServerHandler for GotifyRmcpServer {
                 .enable_prompts()
                 .build(),
         )
-        .with_server_info(Implementation::new(
-            self.state.config.server_name.clone(),
-            env!("CARGO_PKG_VERSION"),
-        ))
+        .with_server_info(
+            Implementation::new(self.state.config.server_name.clone(), env!("CARGO_PKG_VERSION"))
+                .with_title("Gotify RMCP")
+                .with_description("Send Gotify notifications and inspect or manage messages, applications, clients and plugins."),
+        )
+        .with_instructions(instructions)
     }
 }
 
@@ -241,17 +244,28 @@ fn rmcp_tool_from_json(value: Value) -> Result<Tool, ErrorData> {
         .and_then(Value::as_object)
         .cloned()
         .ok_or_else(|| ErrorData::internal_error("tool definition missing inputSchema", None))?;
-    Ok(Tool::new_with_raw(
+    let annotations: ToolAnnotations = serde_json::from_value(value["annotations"].clone())
+        .map_err(|_| ErrorData::internal_error("invalid tool annotations", None))?;
+    let output_schema = value["outputSchema"]
+        .as_object()
+        .cloned()
+        .ok_or_else(|| ErrorData::internal_error("tool definition missing outputSchema", None))?;
+    let mut tool = Tool::new_with_raw(
         Cow::Owned(name.to_string()),
         description,
         Arc::new(input_schema),
-    ))
+    )
+    .with_annotations(annotations);
+    tool.output_schema = Some(Arc::new(output_schema));
+    Ok(tool)
 }
 
-fn tool_result_from_json(value: Value) -> Result<CallToolResponse, ErrorData> {
+fn tool_result_from_json(name: &str, value: Value) -> Result<CallToolResponse, ErrorData> {
     let text = serde_json::to_string_pretty(&value)
         .map_err(|e| ErrorData::internal_error(format!("serialization error: {e}"), None))?;
-    Ok(CallToolResult::success(vec![ContentBlock::text(text)]).into())
+    let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
+    result.structured_content = Some(super::output_schema::structured(name, &value));
+    Ok(result.into())
 }
 
 // ── auth helpers ──────────────────────────────────────────────────────────────
