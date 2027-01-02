@@ -22,14 +22,6 @@ port = 40020
 # Display name reported in MCP server info.
 server_name = "gotify-mcp"
 
-# Auth mode: "bearer" (static token) or "oauth" (Google OAuth + JWT).
-# When set to "oauth", credentials go in .env (GOTIFY_MCP_GOOGLE_CLIENT_ID, etc.)
-auth_mode = "bearer"
-
-# Public base URL for OAuth issuer/resource metadata.
-# Required when auth_mode = "oauth" and server_url doesn't start with https://.
-# public_url = "https://gotify-mcp.example.com"
-
 # Extra Host header values to accept (for reverse proxies / custom DNS names).
 # allowed_hosts = ["gotify-mcp.example.com", "gotify-mcp.example.com:443"]
 
@@ -37,29 +29,28 @@ auth_mode = "bearer"
 # allowed_origins = ["https://gotify-mcp.example.com"]
 
 [mcp.auth]
-# Bootstrap admin email for OAuth mode (required when auth_mode = "oauth").
+# "bearer" (one shared password) or "oauth" (sign-in with Google).
+mode = "bearer"
+
+# These matter with mode = "oauth". Put the Google client secret and the encryption key
+# in .env, not here.
+# public_url = "https://gotify-mcp.example.com"
+# google_client_id = ""
+
+# The first Google account that may sign in.
 admin_email = ""
 
-# Additional allowed Google account emails.
-allowed_emails = []
+# Where sign-ins are stored, and the key that signs them. By default in the data folder.
+# sqlite_path = "/data/auth.db"
+# key_path = "/data/auth-jwt.pem"
 
-# SQLite database path for OAuth session + token storage.
-sqlite_path = "auth.db"
-
-# RS256 private key path for JWT signing (generated automatically if absent).
-key_path = "auth-jwt.pem"
-
-# Token lifetimes (seconds).
+# How long access, a sign-in and the sign-in page last, in seconds.
 access_token_ttl_secs = 3600
-refresh_token_ttl_secs = 28800
+refresh_token_ttl_secs = 2592000
 auth_code_ttl_secs = 300
 
-# Rate limit for the /authorize endpoint (requests per minute).
+# How many sign-ins may start in a minute.
 authorize_rpm = 60
 
-# When true, static GOTIFY_MCP_TOKEN is rejected in OAuth mode.
-# Set false to allow the plugin's static token alongside OAuth tokens.
-disable_static_token_with_oauth = false
-
-# Allowed OAuth redirect URIs (setup script adds Claude/Codex callbacks automatically).
+# Addresses an app may send people back to after signing in.
 allowed_client_redirect_uris = []

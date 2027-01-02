@@ -54,15 +54,19 @@ pub struct AuthConfig {
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
     pub admin_email: String,
+    /// Not used: the sign-in library decides who may sign in.
     pub allowed_emails: Vec<String>,
+    /// Where sign-ins are stored. Empty means `auth.db` in the data folder.
     pub sqlite_path: String,
+    /// The key that signs them. Empty means `auth-jwt.pem` in the data folder.
     pub key_path: String,
     pub access_token_ttl_secs: u64,
     pub refresh_token_ttl_secs: u64,
     pub auth_code_ttl_secs: u64,
     pub register_rpm: u32,
     pub authorize_rpm: u32,
-    pub disable_static_token_with_oauth: bool,
+    /// Not used: the password in `GOTIFY_MCP_TOKEN` works next to sign-in.
+    pub disable_static_token_with_oauth: Option<bool>,
     pub allowed_client_redirect_uris: Vec<String>,
 }
 
@@ -148,20 +152,14 @@ impl Default for AuthConfig {
             google_client_secret: None,
             admin_email: String::new(),
             allowed_emails: Vec::new(),
-            sqlite_path: default_data_dir()
-                .join("auth.db")
-                .to_string_lossy()
-                .into_owned(),
-            key_path: default_data_dir()
-                .join("auth-jwt.pem")
-                .to_string_lossy()
-                .into_owned(),
+            sqlite_path: String::new(),
+            key_path: String::new(),
             access_token_ttl_secs: 3600,
             refresh_token_ttl_secs: 86400 * 30,
             auth_code_ttl_secs: 300,
-            register_rpm: 10,
+            register_rpm: 20,
             authorize_rpm: 60,
-            disable_static_token_with_oauth: true,
+            disable_static_token_with_oauth: None,
             allowed_client_redirect_uris: Vec::new(),
         }
     }
