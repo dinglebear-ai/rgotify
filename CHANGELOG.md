@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add a logo, a README banner and an icon for every kind of tool. MCP apps now show them for the server and its tools.
 - Publish scanned Linux amd64 GHCR images from immutable release source.
 - Use statically linked musl binaries, a scratch runtime and unprivileged UID/GID
   1000, with a local health check and explicit host appdata ownership.
