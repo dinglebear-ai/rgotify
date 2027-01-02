@@ -84,7 +84,7 @@ impl ServerHandler for GotifyRmcpServer {
                     elapsed_ms = started.elapsed().as_millis(),
                     "MCP tool execution completed"
                 );
-                tool_result_from_json(result)
+                tool_result_from_json(action, result)
             }
             Err(error) if is_validation_error(&error) => {
                 tracing::warn!(
@@ -246,18 +246,26 @@ fn rmcp_tool_from_json(value: Value) -> Result<Tool, ErrorData> {
         .ok_or_else(|| ErrorData::internal_error("tool definition missing inputSchema", None))?;
     let annotations: ToolAnnotations = serde_json::from_value(value["annotations"].clone())
         .map_err(|_| ErrorData::internal_error("invalid tool annotations", None))?;
-    Ok(Tool::new_with_raw(
+    let output_schema = value["outputSchema"]
+        .as_object()
+        .cloned()
+        .ok_or_else(|| ErrorData::internal_error("tool definition missing outputSchema", None))?;
+    let mut tool = Tool::new_with_raw(
         Cow::Owned(name.to_string()),
         description,
         Arc::new(input_schema),
     )
-    .with_annotations(annotations))
+    .with_annotations(annotations);
+    tool.output_schema = Some(Arc::new(output_schema));
+    Ok(tool)
 }
 
-fn tool_result_from_json(value: Value) -> Result<CallToolResponse, ErrorData> {
+fn tool_result_from_json(name: &str, value: Value) -> Result<CallToolResponse, ErrorData> {
     let text = serde_json::to_string_pretty(&value)
         .map_err(|e| ErrorData::internal_error(format!("serialization error: {e}"), None))?;
-    Ok(CallToolResult::success(vec![ContentBlock::text(text)]).into())
+    let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
+    result.structured_content = Some(super::output_schema::structured(name, &value));
+    Ok(result.into())
 }
 
 // ── auth helpers ──────────────────────────────────────────────────────────────

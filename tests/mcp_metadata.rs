@@ -120,6 +120,17 @@ async fn initialize_metadata_matches_registry_and_tool_guidance() {
         assert_eq!(tool["annotations"], expected, "{name}");
         let raw = schema.iter().find(|t| t["name"] == name).unwrap();
         assert_eq!(raw["annotations"], expected, "{name} resource");
+        assert_eq!(
+            tool["outputSchema"], raw["outputSchema"],
+            "{name} output schema resource"
+        );
+        assert_eq!(tool["outputSchema"]["type"], "object", "{name} output type");
+        assert!(
+            tool["outputSchema"]["anyOf"]
+                .as_array()
+                .is_some_and(|v| v.len() >= 2),
+            "{name} typed output variants"
+        );
         if no_arguments.contains(&name) {
             assert_eq!(
                 tool["inputSchema"],

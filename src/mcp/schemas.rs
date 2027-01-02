@@ -100,7 +100,7 @@ pub(super) fn tool_definitions() -> Vec<Value> {
     let mut tools = Vec::new();
     all["action"] =
         json!({"type":"string","enum":ACTIONS.iter().map(|a|a.name).collect::<Vec<_>>()});
-    tools.push(json!({"name":"gotify","description":"Legacy mixed-operation Gotify dispatcher. Prefer individual gotify_* tools for operation-specific arguments and safety hints.","inputSchema":{"type":"object","properties":all,"required":["action"]},"annotations":{"readOnlyHint":false,"destructiveHint":true}}));
+    tools.push(json!({"name":"gotify","description":"Legacy mixed-operation Gotify dispatcher. Prefer individual gotify_* tools for operation-specific arguments and safety hints.","inputSchema":{"type":"object","properties":all,"required":["action"]},"annotations":{"readOnlyHint":false,"destructiveHint":true},"outputSchema":super::output_schema::schema("gotify")}));
     for action in ACTIONS {
         let read_only = matches!(action.access, Access::Read | Access::Help);
         // Sends and creates are additive, not reads. Updating, replacing,
@@ -110,6 +110,7 @@ pub(super) fn tool_definitions() -> Vec<Value> {
             "name":format!("gotify_{}",action.name),
             "description":action.description,
             "inputSchema":action.schema(&all),
+            "outputSchema":super::output_schema::schema(action.name),
             "annotations":{"readOnlyHint":read_only,"destructiveHint":!read_only && !additive}
         }));
     }
