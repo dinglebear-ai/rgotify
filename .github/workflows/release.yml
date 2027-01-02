@@ -129,7 +129,7 @@ jobs:
     name: Publish npm launcher
     if: github.event_name == 'release' || inputs.publish_npm
     needs: [meta, github-release]
-    uses: dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@64d705af6e164aac58d507df6fb2f6bdc8a4d22d
+    uses: dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@2e75bb9f46602121875570b4ca26818fca4b15cc
     with:
       checkout-ref: ${{ github.event.release.tag_name || inputs.tag_name }}
       expected-version: ${{ needs.meta.outputs.version }}
