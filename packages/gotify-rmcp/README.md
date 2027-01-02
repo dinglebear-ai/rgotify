@@ -447,8 +447,10 @@ every change used to be refused.
   app's secret storage. Never pass them as input to a tool. rgotify has no tool
   that asks for them.
 - Before you open rgotify to other computers, set a password or a sign-in, and put
-  a reverse proxy with TLS (an `https://` address) in front of it. Let the proxy
-  pass only `/mcp` and `/health`, and keep the headers that MCP uses.
+  a reverse proxy with TLS (an `https://` address) in front of it. With a
+  password, let the proxy pass only `/mcp` and `/health`. With sign-in, let it pass
+  every address, because the sign-in pages have their own. Keep the headers that MCP
+  uses.
 - Leave `GOTIFY_ALLOW_DESTRUCTIVE` off, so that an agent has to say that it means
   to delete something.
 - Started by an app, rgotify runs with your own permissions. It is not a sandbox.
