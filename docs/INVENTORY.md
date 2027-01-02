@@ -153,7 +153,7 @@ rgotify setup plugin-hook [--no-repair] [--json]
 | `GOTIFY_MCP_TOKEN` | no | | yes | The password apps must send |
 | `GOTIFY_MCP_NO_AUTH` | no | `false` | no | `true` turns the password check off |
 | `GOTIFY_NOAUTH` | no | `false` | no | `true` lets the server start on a network without a password or sign-in |
-| `GOTIFY_MCP_ALLOWED_HOSTS` | no | | no | Extra host names that apps may use, separated by commas |
+| `GOTIFY_MCP_ALLOWED_HOSTS` | no | | no | Names or addresses other computers use to reach rgotify, separated by commas. It refuses others |
 | `GOTIFY_MCP_ALLOWED_ORIGINS` | no | | no | Extra websites that may call the server from a browser, separated by commas |
 | `GOTIFY_MCP_AUTH_MODE` | no | `bearer` | no | `oauth` turns on sign-in with Google |
 | `GOTIFY_MCP_PUBLIC_URL` | with `oauth` | | no | The address people use to reach the server |

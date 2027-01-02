@@ -482,7 +482,9 @@ the `health` action for that.
 
 Only this computer can reach the container at first. To change that, set
 `GOTIFY_MCP_BIND_ADDRESS` or `GOTIFY_MCP_HOST_PORT`. Inside the container the port
-is always 40020.
+is always 40020. Also add the address those computers use to
+`GOTIFY_MCP_ALLOWED_HOSTS`, such as `192.168.1.5`, or rgotify refuses them. With another
+port, add it too: `192.168.1.5:8020`.
 
 Each release has its own version tag. To stay on one version, set `RGOTIFY_IMAGE`
 to that tag or its digest. `latest` moves to a new release only after that exact
