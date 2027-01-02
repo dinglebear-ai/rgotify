@@ -383,7 +383,7 @@ These matter when you run `rgotify serve`.
 | `GOTIFY_MCP_TOKEN` | empty | The password apps must send to use rgotify |
 | `GOTIFY_MCP_NO_AUTH` | `false` | `true` turns the password check off. Only for use on your own computer, or behind a gateway that checks who is calling |
 | `GOTIFY_NOAUTH` | `false` | `true` lets rgotify start on a network without any sign-in. See [Who can use it](#who-can-use-it) |
-| `GOTIFY_MCP_ALLOWED_HOSTS` | empty | Extra host names that apps may use to reach rgotify, separated by commas |
+| `GOTIFY_MCP_ALLOWED_HOSTS` | empty | The names or addresses other computers use to reach rgotify, separated by commas, such as `192.168.1.5,myserver`. Without it only `localhost` and the public address work |
 | `GOTIFY_MCP_ALLOWED_ORIGINS` | empty | Extra websites that may call rgotify from a browser, separated by commas |
 | `GOTIFY_MCP_HOME` | `~/.gotify` or `/data` | The folder that `rgotify setup` uses |
 | `RUNNING_IN_CONTAINER` | not set | Set it to make rgotify use `/data` |
@@ -483,8 +483,7 @@ the `health` action for that.
 Only this computer can reach the container at first. To change that, set
 `GOTIFY_MCP_BIND_ADDRESS` or `GOTIFY_MCP_HOST_PORT`. Inside the container the port
 is always 40020. Also add the address those computers use to
-`GOTIFY_MCP_ALLOWED_HOSTS`, such as `192.168.1.5`, or rgotify refuses them. With another
-port, add it too: `192.168.1.5:8020`.
+`GOTIFY_MCP_ALLOWED_HOSTS`, such as `192.168.1.5`, or rgotify refuses them.
 
 Each release has its own version tag. To stay on one version, set `RGOTIFY_IMAGE`
 to that tag or its digest. `latest` moves to a new release only after that exact
@@ -506,6 +505,7 @@ Start with `rgotify doctor`. It checks your settings, tokens and connection.
 | `GOTIFY_URL not configured` | rgotify doesn't know where Gotify is | Set `GOTIFY_URL`, and check that this computer can open that address |
 | `send` is refused by Gotify | It needs the app token, not the client token | Put the token that starts with `A` in `GOTIFY_APP_TOKEN` |
 | `destructive operation blocked` | You have to confirm a delete | Add `confirm=true` or `--confirm` |
+| `Host header is not allowed` | You use a name or address that rgotify doesn't know | Add it to `GOTIFY_MCP_ALLOWED_HOSTS` |
 | Your app reports broken JSON | Something wrote log lines into the connection | Start rgotify directly with `rgotify mcp`, not through a script that prints text |
 | npx says that the program is missing | The download failed or was skipped | Install again, check `GOTIFY_RMCP_VERSION`, or [build it from source](#build-it-from-source) |
 
