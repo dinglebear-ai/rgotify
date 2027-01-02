@@ -1,85 +1,91 @@
 ---
-title: "Component Inventory - gotify-rmcp"
+title: "Full list - rgotify"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 ---
 
-# Component Inventory — gotify-rmcp
+# Full list
 
-Complete listing of all MCP actions, CLI commands, environment variables, and HTTP endpoints.
+Every action, command, setting and address of rgotify. The [README](../README.md) explains how to use them.
 
-## MCP tool: `gotify`
+## MCP tools
 
-Every action has a `gotify_<action>` tool with its own input schema.
-The legacy `gotify` tool also accepts these parameters plus `action`.
+Every action has its own tool, `gotify_<action>`, with its own inputs.
+The older `gotify` tool takes the same inputs plus `action`.
 
-### Gotify 3.2.0 coverage
+### How much of Gotify 3.2.0 is covered
 
-[Upstream spec](https://github.com/gotify/server/blob/v3.2.0/docs/spec.json):
-25 of 43 method/path pairs, including both global and per-app message reads.
-26 actions include two local actions (`status` and `help`). Route coverage
-does not mean all auth modes: sending always uses the configured app token.
-Use the Gotify UI for account and credential administration.
+[Gotify's API description](https://github.com/gotify/server/blob/v3.2.0/docs/spec.json):
+25 of its 43 method and path pairs are covered, including reading all messages and
+reading those of one app. 2 of the 26 actions, `status` and `help`, are
+rgotify's own. Not every way to sign in is covered: sending always uses the app
+token from your settings. Use the Gotify web page to manage accounts and tokens.
 
-Not exposed (18): eight `/auth/*` operations (interactive login/session
-flows), application security updates, client elevation, password changes,
-three admin account mutations, two plugin config operations and raw plugin
-display (arbitrary data including secrets), and the continuous `/stream`
-WebSocket. Pagination uses `next_since` as the next `since` value, not
-`next_offset`; text filtering and offset apply to the current page only.
+These 18 are left out:
 
-### Read actions
+- the 8 `/auth/*` calls, which are for signing in by hand
+- changing an application's security settings, giving a client more rights, and
+  changing a password
+- the 3 calls that let an admin change accounts
+- the 2 calls for a plugin's settings, and its display page, which can hold
+  anything, secrets included
+- the `/stream` WebSocket, which never ends
 
-| Action | Description | Required params | Optional params |
+To get the next page of messages, pass `next_since` as `since`, not
+`next_offset`. `query` and `offset` only look at the current page.
+
+### Actions that look things up
+
+| Action | What it does | Needs | Can also take |
 |--------|-------------|-----------------|-----------------|
-| `info` | Public server and login options | — | — |
-| `plugins` | Plugin metadata | — | — |
-| `users` | List users (admin) | — | — |
-| `user` | Get user (admin) | `user_id` | — |
-| `health` | Server health check (no Gotify auth) | — | — |
-| `version` | Server version (no Gotify auth) | — | — |
-| `me` | Current authenticated user | — | — |
-| `messages` | List messages | — | `app_id` (integer), `limit` (integer, default 50), `since` (integer message ID), `query`, `offset` |
-| `applications` | List all applications | — | `name` substring |
-| `clients` | List all clients | — | — |
-| `status` | Runtime status, config snapshot, and counters | — | — |
+| `info` | Shows public server details and sign-in options | | |
+| `plugins` | Lists Gotify's plugins | | |
+| `users` | Lists users (Gotify admins only) | | |
+| `user` | Shows one user (Gotify admins only) | `user_id` | |
+| `health` | Checks that Gotify is up. Needs no token | | |
+| `version` | Shows the Gotify version. Needs no token | | |
+| `me` | Shows whose client token you use | | |
+| `messages` | Lists messages | | `app_id` (integer), `limit` (integer, default 50, at most 200), `since` (integer message ID), `query`, `offset` |
+| `applications` | Lists applications | | `name` substring |
+| `clients` | Lists clients | | |
+| `status` | Shows how rgotify is doing, its settings and call counts | | |
 
-### Write actions
+### Actions that change things
 
-| Action | Description | Required params | Optional params |
+| Action | What it does | Needs | Can also take |
 |--------|-------------|-----------------|-----------------|
-| `update_client` | Rename client and optionally set expiry | `client_id`, `name` | `expires_after_inactivity_seconds` |
-| `send` | Send a push notification | `message` (string) | `title` (string), `priority` (integer), `extras` (object) |
-| `create_application` | Create an application | `name` (string) | `description` (string), `default_priority` (integer), `sort_key` |
-| `update_application` | Update an application | `app_id` (integer) | `name` (string), `description` (string), `default_priority` (integer), `sort_key` |
-| `create_client` | Create a client | `name` (string) | `expires_after_inactivity_seconds` |
+| `update_client` | Renames a client and can set when it expires | `client_id`, `name` | `expires_after_inactivity_seconds` |
+| `send` | Sends a notification | `message` (string) | `title` (string), `priority` (integer), `extras` (object) |
+| `create_application` | Creates an application | `name` (string) | `description` (string), `default_priority` (integer), `sort_key` |
+| `update_application` | Changes an application | `app_id` (integer) | `name` (string), `description` (string), `default_priority` (integer), `sort_key` |
+| `create_client` | Creates a client | `name` (string) | `expires_after_inactivity_seconds` |
 
-### Destructive actions
+### Actions you have to confirm
 
-Require `confirm=true` or `GOTIFY_ALLOW_DESTRUCTIVE=true`. Without either, returns error: `"destructive operation — pass confirm=true or set GOTIFY_ALLOW_DESTRUCTIVE=true"`.
+These need `confirm=true`, or `GOTIFY_ALLOW_DESTRUCTIVE=true` for all of them at once. Without it they stop with `destructive operation blocked` and change nothing.
 
-| Action | Description | Required params |
+| Action | What it does | Needs |
 |--------|-------------|-----------------|
-| `delete_application_messages` | Clear one application's messages | `app_id`, `confirm` |
-| `delete_application_image` | Remove image | `app_id`, `confirm` |
-| `upload_application_image` | Replace image (PNG, JPEG or GIF up to 45 KiB) | `app_id`, `image_base64`, `confirm` |
-| `enable_plugin` / `disable_plugin` | Change plugin state | `plugin_id`, `confirm` |
-| `delete_message` | Delete one message | `id` (integer), `confirm` (boolean) |
-| `delete_all_messages` | Delete all messages | `confirm` (boolean) |
-| `delete_application` | Delete an application and all its messages | `app_id` (integer), `confirm` (boolean) |
-| `delete_client` | Delete a client | `client_id` (integer), `confirm` (boolean) |
+| `delete_application_messages` | Deletes one application's messages | `app_id`, `confirm` |
+| `delete_application_image` | Removes the picture | `app_id`, `confirm` |
+| `upload_application_image` | Replaces the picture (PNG, JPEG or GIF up to 45 KiB) | `app_id`, `image_base64`, `confirm` |
+| `enable_plugin` / `disable_plugin` | Turns a plugin on or off | `plugin_id`, `confirm` |
+| `delete_message` | Deletes one message | `id` (integer), `confirm` (boolean) |
+| `delete_all_messages` | Deletes every message | `confirm` (boolean) |
+| `delete_application` | Deletes an application and all its messages | `app_id` (integer), `confirm` (boolean) |
+| `delete_client` | Deletes a client | `client_id` (integer), `confirm` (boolean) |
 
-### Meta
+### Help
 
-| Action | Description |
+| Action | What it does |
 |--------|-------------|
-| `help` | Built-in markdown documentation for all actions |
+| `help` | Shows a short guide to all actions |
 
-## CLI commands
+## Commands
 
-All CLI commands call the same `GotifyService` methods as the MCP actions.
+The commands do the same work as the tools.
 
-### Read commands
+### Look things up
 
 ```
 rgotify health [--json]
@@ -91,16 +97,17 @@ rgotify clients [--json]
 rgotify info | plugins | users | user <id> [--json]
 ```
 
-### Write commands
+### Change things
 
 ```
 rgotify send <message> [--title T] [--priority N] [--json]
-rgotify create app <name> [--description D] [--priority N] [--json]
+rgotify create app <name> [--description D] [--priority N] [--sort-key KEY] [--json]
+rgotify update app <app_id> [--name N] [--description D] [--priority N] [--sort-key KEY] [--json]
 rgotify create client <name> [--expires-after seconds] [--json]
 rgotify update client <id> <name> [--expires-after seconds] [--json]
 ```
 
-### Destructive commands
+### Commands you have to confirm
 
 ```
 rgotify delete message <id> [--confirm] [--json]
@@ -112,49 +119,70 @@ rgotify delete app-image|app-messages <id> --confirm
 rgotify upload app-image <id> <image_base64> --confirm
 ```
 
-### Server modes
+### Start the server
 
 ```
 rgotify                  # HTTP MCP server (port 40020)
 rgotify serve            # Same
 rgotify serve mcp        # Same
-rgotify mcp              # stdio MCP transport
+rgotify mcp              # for an app that starts rgotify itself (stdio)
 rgotify --help
 rgotify --version
 ```
 
-## Environment variables
+### Check and set up
 
-| Variable | Required | Default | Sensitive | Description |
+```
+rgotify doctor [--json]
+rgotify setup check [--json]
+rgotify setup repair [--json]
+rgotify setup install
+rgotify setup plugin-hook [--no-repair] [--json]
+```
+
+## Settings
+
+| Setting | Needed | Default | Secret | What it is |
 |----------|----------|---------|-----------|-------------|
-| `GOTIFY_URL` | yes | — | no | Gotify server base URL |
-| `GOTIFY_CLIENT_TOKEN` | yes | — | yes | Client token (starts `C`) for management |
-| `GOTIFY_APP_TOKEN` | yes for send | — | yes | App token (starts `A`) for sending |
-| `GOTIFY_ALLOW_DESTRUCTIVE` | no | `false` | no | Skip confirm gate for destructive ops |
-| `GOTIFY_MCP_HOST` | no | `0.0.0.0` | no | MCP HTTP bind host |
-| `GOTIFY_MCP_PORT` | no | `40020` | no | MCP HTTP bind port |
-| `GOTIFY_MCP_TOKEN` | no | — | yes | Static bearer token for MCP auth |
-| `GOTIFY_MCP_NO_AUTH` | no | `false` | no | Disable MCP authentication |
-| `GOTIFY_MCP_PUBLIC_URL` | no | — | no | Public URL (reserved for OAuth mode) |
-| `GOTIFY_MCP_AUTH_ADMIN_EMAIL` | no | — | no | Admin email (reserved for OAuth mode) |
-| `RUST_LOG` | no | `info` | no | Log filter |
+| `GOTIFY_URL` | yes | | no | The address of your Gotify server |
+| `GOTIFY_CLIENT_TOKEN` | for reading and managing | | yes | Gotify client token. Starts with `C` |
+| `GOTIFY_APP_TOKEN` | for `send` | | yes | Gotify app token. Starts with `A` |
+| `GOTIFY_ALLOW_DESTRUCTIVE` | no | `false` | no | `true` skips the confirmation |
+| `GOTIFY_MCP_HOST` | no | `0.0.0.0` | no | Where the server listens |
+| `GOTIFY_MCP_PORT` | no | `40020` | no | The port the server listens on |
+| `GOTIFY_MCP_TOKEN` | no | | yes | The password apps must send |
+| `GOTIFY_MCP_NO_AUTH` | no | `false` | no | `true` turns the password check off |
+| `GOTIFY_NOAUTH` | no | `false` | no | `true` lets the server start on a network without a password or sign-in |
+| `GOTIFY_MCP_ALLOWED_HOSTS` | no | | no | Names or addresses other computers use to reach rgotify, separated by commas. It refuses others |
+| `GOTIFY_MCP_ALLOWED_ORIGINS` | no | | no | Extra websites that may call the server from a browser, separated by commas |
+| `GOTIFY_MCP_AUTH_MODE` | no | `bearer` | no | `oauth` turns on sign-in with Google |
+| `GOTIFY_MCP_PUBLIC_URL` | with `oauth` | | no | The address people use to reach the server |
+| `GOTIFY_MCP_GOOGLE_CLIENT_ID` | with `oauth` | | no | The client ID from Google |
+| `GOTIFY_MCP_GOOGLE_CLIENT_SECRET` | with `oauth` | | yes | The client secret from Google |
+| `GOTIFY_MCP_AUTH_ADMIN_EMAIL` | with `oauth` | | no | The first Google account that may sign in |
+| `GOTIFY_MCP_TOKEN_ENCRYPTION_KEY` | with `oauth` | | yes | Encrypts stored sign-ins. Keep it the same |
+| `GOTIFY_MCP_AUTH_SQLITE_PATH` | no | `<data>/auth.db` | no | Where sign-ins are stored |
+| `GOTIFY_MCP_AUTH_KEY_PATH` | no | `<data>/auth-jwt.pem` | no | The key file that signs them |
+| `GOTIFY_MCP_HOME` | no | `~/.gotify` or `/data` | no | The folder that `rgotify setup` uses |
+| `RUNNING_IN_CONTAINER` | no | | no | Set it to make rgotify use `/data` |
+| `RUST_LOG` | no | `info` for the server, `warn` otherwise | no | How much is written to the log |
 
-## HTTP endpoints
+## Addresses
 
-| Endpoint | Method | Auth required | Description |
+| Address | Method | Needs a password | What it is |
 |----------|--------|---------------|-------------|
-| `/mcp` | POST | Yes (when token set) | RMCP Streamable HTTP endpoint |
-| `/health` | GET | No | Health probe — always `{"status":"ok"}` |
+| `/mcp` | POST | Yes, unless it listens on `127.` or the check is off | Where AI apps connect (Streamable HTTP) |
+| `/health` | GET | No | Says that rgotify runs: `{"status":"ok"}`. Doesn't check Gotify |
 
-## Network ports
+## Port
 
-| Port | Protocol | Purpose |
+| Port | Protocol | What for |
 |------|----------|---------|
-| 40020 | TCP | RMCP Streamable HTTP MCP server |
+| 40020 | TCP | The MCP server |
 
-## Runtime dependencies
+## Libraries it uses
 
-| Crate | Purpose |
+| Crate | What for |
 |-------|---------|
 | `tokio` | Async runtime |
 | `axum` | HTTP framework |
@@ -168,9 +196,9 @@ rgotify --version
 | `anyhow` | Error handling |
 | `url` | URL validation |
 
-## Development dependencies
+## Libraries for the tests
 
-| Crate | Purpose |
+| Crate | What for |
 |-------|---------|
 | `tempfile` | Temporary directories for tests |
 | `tower` | HTTP testing utilities |

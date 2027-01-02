@@ -1,7 +1,7 @@
 ---
-title: "Rust Build Setup"
+title: "Set up Rust"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 doc_type: "guide"
 status: "active"
 owner: "gotify-rmcp"
@@ -15,29 +15,22 @@ upstream_refs:
 last_reviewed: "2026-07-13"
 ---
 
-# Rust Build Setup
+# Set up Rust
 
-This repo follows the build conventions of the rmcp server family.
-The canonical reference is [soma/docs/RUST.md](https://github.com/dinglebear-ai/soma/blob/main/docs/RUST.md).
+rgotify is built the same way as its sister servers. The full guide is [soma/docs/RUST.md](https://github.com/dinglebear-ai/soma/blob/main/docs/RUST.md).
 
-## System prerequisites
+## What you need
 
 - Rust 1.99.1 (see `rust-toolchain.toml`)
-- `clang` and `mold` for fast Linux builds: `apt install clang mold`
-- `just` command runner (optional): `cargo install just`
+- `clang` and `mold`, which make builds on Linux faster: `apt install clang mold`
+- `just`, which runs the commands in the `Justfile` (optional): `cargo install just`
 
-## Global Cargo config
+## Cargo settings
 
-Build performance depends on `~/.cargo/config.toml` on the developer's machine.
-See [soma/docs/RUST.md](https://github.com/dinglebear-ai/soma/blob/main/docs/RUST.md)
-for the expected config (global sccache wrapper, mold linker, profile settings,
-and dynamic Cargo job allocation).
+How fast it builds depends on `~/.cargo/config.toml` on your computer. See [soma/docs/RUST.md](https://github.com/dinglebear-ai/soma/blob/main/docs/RUST.md)
+for what to put in it: the `sccache` build cache, the `mold` linker, the build
+profiles and the number of jobs.
 
-## Local `.cargo/config.toml`
+This repo has no `.cargo/config.toml` of its own, and no xtask crate.
 
-This repo has no local `.cargo/config.toml`. All settings (sccache, dynamic jobs,
-mold linker, and profile tuning) are inherited from the global config.
-
-This repo has no xtask crate, so no xtask alias is needed.
-
-Refresh repo/plugin binaries explicitly with `just sync-bin`.
+Run `just sync-bin` to copy a new build into `bin/` and the plugin folder.
