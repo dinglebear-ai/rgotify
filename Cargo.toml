@@ -60,7 +60,7 @@ repository.workspace = true
 publish = false
 categories = ["command-line-utilities", "api-bindings", "network-programming", "development-tools"]
 keywords = ["mcp", "gotify", "notifications", "rmcp", "homelab"]
-description = "Gotify notifications and app, client, and message management over MCP and CLI."
+description = "Lets your AI app send Gotify notifications and look after your messages, apps and clients."
 autobins = false
 
 [[bin]]

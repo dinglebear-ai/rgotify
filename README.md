@@ -2,9 +2,10 @@
 
 # rgotify
 
-rgotify lets your AI app send you push notifications and look after your
-[Gotify](https://gotify.net/) server. Gotify is a small server you run yourself
-that sends messages to your phone and browser.
+Lets your AI app send Gotify notifications and look after your messages, apps and clients.
+
+[Gotify](https://gotify.net/) is a small server you run yourself that sends messages
+to your phone and browser.
 
 Ask your assistant to "send me a notification when the backup is done", and it
 arrives like any other Gotify message. It can also list your messages, check that
