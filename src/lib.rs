@@ -3,6 +3,7 @@ pub mod config;
 pub mod gotify;
 pub mod logging;
 pub mod mcp;
+pub mod oauth;
 pub mod observability;
 pub mod token_limit;
 

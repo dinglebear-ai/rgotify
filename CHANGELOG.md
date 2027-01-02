@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - Add a logo, a README banner and an icon for every kind of tool. MCP apps now show them for the server and its tools.
+- Sign-in with Google reads `[mcp.auth]` in `config.toml`. Before, only environment variables worked and the server didn't start with the values in the file.
+- Store sign-ins in `~/.gotify`, or `/data` in Docker. Files that are already in `~/.labby` stay in use.
+- Say at startup which sign-in settings in `config.toml` do nothing: `allowed_emails` and `disable_static_token_with_oauth`.
 - Publish scanned Linux amd64 GHCR images from immutable release source.
 - Use statically linked musl binaries, a scratch runtime and unprivileged UID/GID
   1000, with a local health check and explicit host appdata ownership.

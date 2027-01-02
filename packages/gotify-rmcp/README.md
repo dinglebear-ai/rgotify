@@ -391,8 +391,8 @@ These matter when you run `rgotify serve`.
 
 ### Sign-in with Google
 
-These matter when you set `GOTIFY_MCP_AUTH_MODE=oauth`. Set them as environment
-variables.
+These matter when you set `GOTIFY_MCP_AUTH_MODE=oauth`. You can also set all but the
+encryption key in `config.toml`. [`config.example.toml`](config.example.toml) has the names.
 
 | Setting | Default | What it is |
 |---|---|---|
@@ -402,8 +402,17 @@ variables.
 | `GOTIFY_MCP_GOOGLE_CLIENT_SECRET` | empty | The client secret from Google |
 | `GOTIFY_MCP_AUTH_ADMIN_EMAIL` | empty | The first Google account that may sign in |
 | `GOTIFY_MCP_TOKEN_ENCRYPTION_KEY` | not set | Required. Create it with `openssl rand -hex 32`, store it with your secrets and don't change it |
-| `GOTIFY_MCP_AUTH_SQLITE_PATH` | `<data>/auth.db` | Where sign-ins are stored |
-| `GOTIFY_MCP_AUTH_KEY_PATH` | `<data>/auth-jwt.pem` | The key that signs them |
+| `GOTIFY_MCP_AUTH_SQLITE_PATH` | `auth.db` in `~/.gotify`, or `/data` in Docker | Where sign-ins are stored |
+| `GOTIFY_MCP_AUTH_KEY_PATH` | `auth-jwt.pem` in the same folder | The key that signs them |
+
+Older versions stored sign-ins in `~/.labby`, or `/data/.labby` in Docker. Files that are
+already there stay in use, and rgotify names them when it starts. If Labby runs on the same
+computer, those files are Labby's own. To give rgotify its own, set
+`GOTIFY_MCP_AUTH_SQLITE_PATH` and `GOTIFY_MCP_AUTH_KEY_PATH`, for example to
+`/home/you/.gotify/auth.db` and `/home/you/.gotify/auth-jwt.pem`.
+
+Two settings in `config.toml` do nothing, and rgotify says so
+when it starts: `allowed_emails` and `disable_static_token_with_oauth`.
 
 Sign-in is handled by `lab-auth`, a library from Labby. It reads some more
 `GOTIFY_MCP_*` settings that are not listed here.
