@@ -1,16 +1,16 @@
 # Security policy
 
-Report vulnerabilities privately through GitHub Security Advisories for
-`dinglebear-ai/rgotify`.
+Found a security problem? Please report it in private: open the **Security** tab of
+`dinglebear-ai/rgotify` on GitHub and choose **Report a vulnerability**.
 
-High-impact findings include:
+These matter most:
 
-- exposure of Gotify application tokens, OAuth keys, or bearer credentials;
-- an authentication or scope-check bypass on the MCP HTTP surface;
-- a destructive Gotify action that bypasses the explicit confirmation gate;
-- command, URL, header, or request-body injection through MCP or CLI input;
-- divergence that lets the CLI or MCP shim bypass `GotifyService` policy;
-- release, installer, npm, plugin, or registry publication of unverified bytes.
+- someone can get hold of Gotify tokens, OAuth keys or the server's password;
+- someone can use the MCP server without the password, sign-in or permission it asks for;
+- something can be deleted in Gotify without the confirmation;
+- input to a tool or command can change the command, address, header or request that is sent;
+- a tool or command gets around the checks in `GotifyService`;
+- a release, the installer, the npm package, a plugin or the registry entry can contain files that nobody checked.
 
-Do not open a public issue containing live credentials or a working
-credential-exfiltration, authorization-bypass, or publication-bypass proof.
+Don't open a public issue that contains real passwords or tokens, or a working way to
+steal them, get past a check or publish a changed file.

@@ -1,70 +1,102 @@
 ---
-title: "Quickstart - gotify-rmcp"
+title: "Quickstart - rgotify"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 ---
 
-# Quickstart — gotify-rmcp
+# Quickstart
 
-Get Claude sending push notifications to your Gotify server in 5 minutes.
+Let Claude send you push notifications through your Gotify server. It takes about
+5 minutes.
 
-## Prerequisites
+## What you need
 
-- A running [Gotify](https://gotify.net/) server
-- Rust 1.99.1 (as pinned in `rust-toolchain.toml`)
+- A running [Gotify](https://gotify.net/) server.
+- [Node.js](https://nodejs.org/), which brings the `npx` command. Without it, see
+  [the other ways to install rgotify](../README.md#install-it).
 
-## Step 1: Get your tokens from Gotify
+## 1. Get your tokens from Gotify
 
-You need two tokens. Create them in the Gotify web UI:
+You create 2 tokens in the Gotify web page.
 
-**Client token** — for management (list/create/delete):
-1. Log in to Gotify → click your username → "Clients"
-2. Create a new client, e.g. `claude`
-3. Copy the token — it starts with `C`
+**App token**, for sending notifications:
 
-**App token** — for sending notifications:
-1. Go to "Apps" → "Create Application"
-2. Give it a name, e.g. `claude-notifications`
-3. Copy the token — it starts with `A`
+1. Open **Apps** and choose **Create Application**.
+2. Give it a name, such as `claude-notifications`.
+3. Copy the token. It starts with `A`.
 
-## Step 2: Build
+**Client token**, for everything else:
 
-```bash
-git clone https://github.com/dinglebear-ai/rgotify
-cd rgotify
-cargo build --release
-```
+1. Open **Clients** and create one, for example `claude`.
+2. Copy the token. It starts with `C`.
 
-The binary is at `./target/release/rgotify`.
-
-## Step 3: Configure environment
+## 2. Tell rgotify about them
 
 ```bash
 export GOTIFY_URL=https://gotify.example.com
-export GOTIFY_CLIENT_TOKEN=Cxxxxxxxxxxxxxxxx   # client token from step 1
-export GOTIFY_APP_TOKEN=Axxxxxxxxxxxxxxxx      # app token from step 1
-export GOTIFY_MCP_TOKEN=$(openssl rand -hex 32)  # bearer token for MCP auth
-# Store the generated token in your secret configuration; do not print it.
+export GOTIFY_CLIENT_TOKEN=Cxxxxxxxxxxxxxxxx
+export GOTIFY_APP_TOKEN=Axxxxxxxxxxxxxxxx
 ```
 
-## Step 4: Start the server
+## 3. Check that it works
 
 ```bash
-./target/release/rgotify
-# -> gotify-rmcp starting on 0.0.0.0:40020
+npx -y @dinglebear/rgotify health
+npx -y @dinglebear/rgotify send "Hello from rgotify" --title "Test"
 ```
 
-## Step 5: Verify
+The notification should show up in Gotify. If it doesn't, run
+`npx -y @dinglebear/rgotify doctor`, which says what to fix.
+
+## 4. Connect Claude Code
 
 ```bash
-# Health check (no auth needed)
-curl -sf http://localhost:40020/health
-# -> {"status":"ok"}
+claude mcp add gotify \
+  -e GOTIFY_URL="$GOTIFY_URL" \
+  -e GOTIFY_CLIENT_TOKEN="$GOTIFY_CLIENT_TOKEN" \
+  -e GOTIFY_APP_TOKEN="$GOTIFY_APP_TOKEN" \
+  -- npx -y @dinglebear/rgotify mcp
+```
 
-# Only if you explicitly want to send a real test notification
+Start Claude Code again and ask: "Send a Gotify notification that says the
+deployment is done."
+
+## Share one server over the network
+
+Do this if several apps or computers should use the same rgotify.
+
+1. Make a password for it. Keep it with your other secrets:
+
+   ```bash
+   export GOTIFY_MCP_TOKEN=$(openssl rand -hex 32)
+   ```
+
+2. Start the server. It listens on port 40020, on every network of this computer:
+
+   ```bash
+   npx -y @dinglebear/rgotify serve
+   ```
+
+3. In another terminal, check that it answers:
+
+   ```bash
+   curl -sf http://localhost:40020/health
+   # {"status":"ok"}
+   ```
+
+4. Connect Claude Code to it. Use the same `GOTIFY_MCP_TOKEN` here:
+
+   ```bash
+   claude mcp add --transport http gotify http://localhost:40020/mcp \
+     --header "Authorization: Bearer $GOTIFY_MCP_TOKEN"
+   ```
+
+To send a real notification without an AI app:
+
+```bash
 curl -s -X POST http://localhost:40020/mcp \
   -H "Content-Type: application/json" \
-  -H "Accept: application/json" \
+  -H "Accept: application/json, text/event-stream" \
   -H "Authorization: Bearer $GOTIFY_MCP_TOKEN" \
   -d '{
     "jsonrpc": "2.0",
@@ -73,63 +105,19 @@ curl -s -X POST http://localhost:40020/mcp \
     "params": {
       "name": "gotify_send",
       "arguments": {
-        "message": "Hello from gotify-rmcp!",
+        "message": "Hello from rgotify!",
         "title": "Test"
       }
     }
   }'
 ```
 
-Check your Gotify server — the notification should appear.
+Before you use it from other computers, read
+[Who can use it](../README.md#who-can-use-it). To run it in a container, see
+[Run it with Docker](../README.md#run-it-with-docker).
 
-## Step 6: Connect Claude Code
+## Next
 
-Add to `~/.claude/claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "gotify": {
-      "type": "http",
-      "url": "http://localhost:40020/mcp",
-      "headers": {
-        "Authorization": "Bearer YOUR_MCP_TOKEN_HERE"
-      }
-    }
-  }
-}
-```
-
-Or use stdio mode (no separate server process needed):
-
-```json
-{
-  "mcpServers": {
-    "gotify": {
-      "command": "/path/to/rgotify",
-      "args": ["mcp"],
-      "env": {
-        "GOTIFY_URL": "https://gotify.example.com",
-        "GOTIFY_CLIENT_TOKEN": "Cxxxxxxxxxxxxxxxx",
-        "GOTIFY_APP_TOKEN": "Axxxxxxxxxxxxxxxx"
-      }
-    }
-  }
-}
-```
-
-Restart Claude Code. Ask Claude: "Send a Gotify notification saying the deployment is complete."
-
-## Next steps
-
-- See [../README.md](../README.md) for the full MCP tool and CLI reference.
-- See [../docs/INVENTORY.md](INVENTORY.md) for every action, parameter, and env var.
-- See [../docs/stack/ARCH.md](stack/ARCH.md) for architecture details.
-
-
-## Container deployment
-
-For a published Docker release, use `ghcr.io/dinglebear-ai/rgotify` with an
-explicit version tag or digest. See the Docker / Compose section of the
-[README](../README.md) for the runtime environment, non-root appdata
-permissions, host port and scanned image promotion policy.
+- [README](../README.md): every tool, command and setting explained.
+- [Full list](INVENTORY.md): every action, input and setting.
+- [How it is built](stack/ARCH.md).
