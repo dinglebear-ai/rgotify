@@ -50,12 +50,16 @@ for platform, hidden in (("claude", ".claude"), ("codex", ".agents")):
         dest.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / "skills/gotify/SKILL.md", dest / "SKILL.md")
     shutil.copyfile(base / "LICENSE", pack / "LICENSE")
+    app = {"claude": "Claude Code", "codex": "Codex"}[platform]
     (pack / "README.md").write_text(
-        f"# Gotify for {platform}\n\n"
-        "Self-contained Agent Plugin 1.0 directory. The client-native files provide "
-        "the same skills and MCP connection. Configure the upstream Gotify URL and tokens "
-        "in the existing ~/.gotify/.env (or your environment); do not put credentials "
-        "in the manifest. MCP runs via `rgotify mcp` on PATH. Use the release binary or npm launcher on Linux x64, Windows x64, or Apple Silicon macOS. "
-        "This plugin ships no hooks. No automatic install or configuration mutation occurs.\n\n"
-        "Generated from plugins/gotify/skills by python3 scripts/generate-native-plugins.py.\n"
+        f"# Gotify for {app}\n\n"
+        f"This plugin lets {app} send notifications and manage your Gotify server.\n\n"
+        "1. Install the `rgotify` command and make sure it is on your `PATH`. It runs on Linux x64, "
+        "Windows x64 and Macs with Apple Silicon. The plugin starts it with `rgotify mcp`.\n"
+        "2. Put your Gotify address and tokens in `~/.gotify/.env`, or set them as environment "
+        "variables. Never put them in the plugin's own files.\n\n"
+        "The plugin has no hooks. It installs nothing and changes none of your settings by itself.\n\n"
+        "This folder is a complete Agent Plugin 1.0 package. It is generated from "
+        "`plugins/gotify/skills` by `python3 scripts/generate-native-plugins.py`, so change the "
+        "source and run that again.\n"
     )

@@ -1,85 +1,80 @@
 ---
-title: "Technology Choices - gotify-rmcp"
+title: "What rgotify is built with"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 ---
 
-# Technology Choices — gotify-rmcp
+# What rgotify is built with
 
-Technology stack reference and rationale.
+The main libraries, and why they were picked.
 
 ## Language: Rust 1.99.1
 
-- Single static binary — no runtime to install on the server.
-- Memory safety without GC — no unexpected pauses in the HTTP path.
-- Strong typing catches API contract violations at compile time.
-- `reqwest` provides an ergonomic async HTTP client backed by `rustls`.
+- rgotify is one file. Nothing else has to be installed next to it.
+- It is memory-safe without a garbage collector, so there are no sudden pauses.
+- The compiler catches many mistakes in how the API is used.
+- `reqwest` is a good HTTP client for it, with `rustls` for TLS.
 
 ## Async runtime: tokio
 
-Full-featured async runtime. The `full` feature enables:
-- `tokio::net` — TCP listener for the HTTP server.
-- `tokio::signal` — graceful shutdown on SIGTERM/CTRL-C.
-- `tokio::task` — async task spawning for the RMCP service.
+Lets rgotify handle many calls at once:
+- `tokio::net` listens for connections.
+- `tokio::signal` lets it stop cleanly on SIGTERM or Ctrl+C.
+- `tokio::task` runs the tasks of the RMCP service.
 
 ## HTTP framework: axum
 
-Minimal, composable HTTP framework:
-- Type-safe state extraction via `State<AppState>`.
-- Composable router for `POST /mcp` and `GET /health`.
-- Native tower middleware support (CORS, tracing via `tower-http`).
-- Mounts the RMCP service as a tower-compatible handler.
+A small HTTP framework:
+- It routes `POST /mcp` and `GET /health`.
+- `tower-http` adds CORS, a size limit and logging.
+- The RMCP service plugs straight into it.
 
 ## MCP SDK: rmcp 3.17.1
 
-RMCP owns the MCP protocol lifecycle:
-- Streamable HTTP framing (stateless JSON-response mode).
-- stdio transport for local child-process clients.
-- Host/Origin validation.
-- Tool listing and tool call routing.
+RMCP takes care of the MCP protocol:
+- Streamable HTTP, stateless and with JSON answers.
+- stdio, for apps that start rgotify themselves.
+- Checking the `Host` and `Origin` headers.
+- Listing tools and passing on calls.
 
-`gotify-rmcp` uses stateless JSON-response mode: `POST /mcp` returns `Content-Type: application/json`. No SSE streams.
+`POST /mcp` answers with `Content-Type: application/json`. There are no SSE streams.
 
 ## HTTP client: reqwest 0.13
 
-Async HTTP client for Gotify REST API calls:
-- `json` feature for automatic JSON serialization/deserialization.
-- `rustls` feature for TLS without depending on OpenSSL.
-- Custom header support for `X-Gotify-Key` authentication.
+Makes the calls to Gotify:
+- `json` reads and writes JSON.
+- `rustls` adds TLS without OpenSSL.
+- It can send the `X-Gotify-Key` header.
 
-This replaces any GraphQL or database driver — Gotify is a pure REST API. No SQL, no ORM, no connection pool.
+rgotify keeps no Gotify data, so it needs no database for it.
 
-## Serialization: serde + serde_json + toml
+## Reading and writing data: serde, serde_json and toml
 
-- `serde` — derive macros for all config and model structs.
-- `serde_json` — MCP tool argument/result payloads; Gotify API request/response bodies.
-- `toml` — `config.toml` parsing for local development.
+- `serde` turns settings and other types into data and back.
+- `serde_json` handles tool inputs and results, and what goes to and from Gotify.
+- `toml` reads `config.toml`.
 
-## Auth: lab-auth
+## Sign-in: lab-auth
 
-OAuth/JWT auth library from the Labby repository (labby-auth 2.11.0). Used for:
-- Bearer token validation in the MCP HTTP server.
-- Optional OAuth mode with stable token encryption key and scoped JWTs.
+The sign-in library from the Labby repository (labby-auth 2.11.0). It:
+- checks the token that apps send to the MCP server
+- adds sign-in with Google when you turn it on, with permissions per sign-in. Stored sign-ins are encrypted with a key that must stay the same.
 
-Static bearer token comparison uses constant-time equality to prevent timing attacks.
+Comparing the token always takes the same time, so the time gives nothing away.
 
 ## Logging: tracing + tracing-subscriber
 
-Structured, span-based logging:
-- `RUST_LOG` directive for level control.
-- Human-readable console output with timestamps.
-- Stderr output only — stdout is reserved for stdio MCP protocol messages.
+- `RUST_LOG` sets how much is logged.
+- Lines are readable text with a time.
+- Everything goes to stderr. Over stdio, stdout is only for MCP messages.
 
-## Error handling: anyhow
+## Errors: anyhow
 
-`anyhow::Result` throughout application code:
-- Config loading errors.
-- HTTP client errors.
-- Tool execution errors propagated with `?`.
+The code returns `anyhow::Result` everywhere: for settings, calls to Gotify and tools.
 
-## Runtime dependencies summary
+## All libraries it uses
 
-| Crate | Purpose |
+| Crate | What for |
 |-------|---------|
 | `tokio` | Async runtime |
 | `axum` | HTTP framework |
@@ -93,15 +88,15 @@ Structured, span-based logging:
 | `anyhow` | Error handling |
 | `url` | URL validation |
 
-## Development dependencies
+## Libraries for the tests
 
-| Crate | Purpose |
+| Crate | What for |
 |-------|---------|
 | `tempfile` | Temporary directories for tests |
 | `tower` | HTTP testing utilities |
 | `rmcp` (client features) | MCP client for integration tests |
 
-## See also
+## Read more
 
-- [ARCH.md](ARCH.md) — architecture overview
-- [../INVENTORY.md](../INVENTORY.md) — complete dependency listing
+- [ARCH.md](ARCH.md): how it is put together
+- [../INVENTORY.md](../INVENTORY.md): everything in one list
