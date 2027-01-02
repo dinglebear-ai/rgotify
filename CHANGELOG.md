@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0](https://github.com/dinglebear-ai/rgotify/compare/v0.3.0...v0.4.0) (2027-01-02)
+
+
+### Added
+
+* add a logo, tool icons and store pictures ([#44](https://github.com/dinglebear-ai/rgotify/issues/44)) ([d03a423](https://github.com/dinglebear-ai/rgotify/commit/d03a423875c620407751f8fd48a620b3e6a8fae2))
+* publish verified non-root Gotify container images ([#43](https://github.com/dinglebear-ai/rgotify/issues/43)) ([a417d49](https://github.com/dinglebear-ai/rgotify/commit/a417d49e2c3ed7d1803953b5630a6121409afabd))
+
+
+### Fixed
+
+* **ci:** preserve native MSVC compiler in hosted release ([#42](https://github.com/dinglebear-ai/rgotify/issues/42)) ([2aadd77](https://github.com/dinglebear-ai/rgotify/commit/2aadd774d4953529b82b58129bece676c1319820))
+* read sign-in settings from config.toml and keep sign-ins in rgotify's own folder ([#48](https://github.com/dinglebear-ai/rgotify/issues/48)) ([196faa8](https://github.com/dinglebear-ai/rgotify/commit/196faa8ef86f567eb4294cbf0589d25eec572d99))
+* **release:** raise the version in Cargo.lock too ([#47](https://github.com/dinglebear-ai/rgotify/issues/47)) ([bdd061b](https://github.com/dinglebear-ai/rgotify/commit/bdd061b9a7b19c549a15464764e34fff30855a8b))
+
 ## [Unreleased]
 
 - Add a logo, a README banner and an icon for every kind of tool. MCP apps now show them for the server and its tools.
