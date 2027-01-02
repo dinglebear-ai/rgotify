@@ -144,6 +144,22 @@ async fn build_auth_policy(config: &Config) -> Result<AuthPolicy> {
         for message in gotify_mcp::oauth::unused_settings(&config.mcp.auth) {
             tracing::warn!("{message}");
         }
+        let data_dir = gotify_mcp::config::default_data_dir();
+        let old_dir = gotify_mcp::oauth::old_sign_in_dir();
+        let vars = gotify_mcp::oauth::auth_source_vars(
+            &config.mcp.auth,
+            &data_dir,
+            old_dir.as_deref(),
+            std::env::vars(),
+        );
+        if let Some(notice) = gotify_mcp::oauth::old_files_notice(
+            &config.mcp.auth,
+            &data_dir,
+            old_dir.as_deref(),
+            &vars,
+        ) {
+            tracing::warn!("{notice}");
+        }
         let auth_cfg = lab_auth::config::AuthConfigBuilder::new()
             .env_prefix("GOTIFY_MCP")
             .session_cookie_name("gotify_mcp_session")
@@ -151,12 +167,7 @@ async fn build_auth_policy(config: &Config) -> Result<AuthPolicy> {
             .default_scope("gotify:read")
             .resource_path("/mcp")
             .enable_dynamic_registration(true)
-            .build_from_sources(gotify_mcp::oauth::auth_source_vars(
-                &config.mcp.auth,
-                &gotify_mcp::config::default_data_dir(),
-                gotify_mcp::oauth::old_sign_in_dir().as_deref(),
-                std::env::vars(),
-            ))
+            .build_from_sources(vars)
             .map_err(|e| anyhow::anyhow!("OAuth config error: {e}"))?;
         let auth_state = lab_auth::state::AuthState::new(auth_cfg)
             .await

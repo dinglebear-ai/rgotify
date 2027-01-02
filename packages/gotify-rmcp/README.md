@@ -406,7 +406,12 @@ encryption key in `config.toml`. [`config.example.toml`](config.example.toml) ha
 | `GOTIFY_MCP_AUTH_KEY_PATH` | `auth-jwt.pem` in the same folder | The key that signs them |
 
 Older versions stored sign-ins in `~/.labby`, or `/data/.labby` in Docker. Files that are
-already there stay in use. Two settings in `config.toml` do nothing, and rgotify says so
+already there stay in use, and rgotify names them when it starts. If Labby runs on the same
+computer, those files are Labby's own. To give rgotify its own, set
+`GOTIFY_MCP_AUTH_SQLITE_PATH` and `GOTIFY_MCP_AUTH_KEY_PATH`, for example to
+`/home/you/.gotify/auth.db` and `/home/you/.gotify/auth-jwt.pem`.
+
+Two settings in `config.toml` do nothing, and rgotify says so
 when it starts: `allowed_emails` and `disable_static_token_with_oauth`.
 
 Sign-in is handled by `lab-auth`, a library from Labby. It reads some more
